@@ -61,6 +61,12 @@
     <div id="promptText" style="font-size:20px;"></div>
     <p id="progressText"></p>
     <div id="hybridsContainer"></div>
+    <div id="challenge" style="display:none">
+      <h3><span data-t="hard"></span> <span id="clock"></span></h3>
+      <p id="obstacle" style="font-size:22px"></p>
+      <input id="answer" dir="auto" maxlength="120" data-ph="answerPh" style="font-size:17px;padding:10px;width:80%">
+      <button onclick="endChallenge()" data-t="done"></button>
+    </div>
     <h3 id="voteStatus" style="display:none;"></h3>
     <button id="soloVote" class="download" style="display:none;" onclick="soloBelieve()" data-t="believe"></button>
     <div id="roundControls" style="display:none; margin-top:16px;">
@@ -68,6 +74,8 @@
       <button class="finish" onclick="finishGame()" data-t="finish"></button>
     </div>
   </div>
+
+  <div id="zoo" class="box"></div>
 
   <div id="albumView" class="box" style="display:none;">
     <h2 data-t="album"></h2>
@@ -82,12 +90,15 @@
     </div>
   </div>
 
+  <p style="font-size:11px;color:#999">v2.7.2</p>
+
   <iframe id="soloFrame" allow="microphone" title="player"></iframe>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/i18n.js"></script>
   <script src="/scenes.js"></script>
   <script src="/comic.js"></script>
+  <script src="/fun.js"></script>
   <script src="/help.js"></script>
   <script src="/parts.js"></script>
   <script>
@@ -97,6 +108,10 @@
     let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null;
 
     socket.emit('create_room');
+    // после обрыва связи или перезапуска сервера комнаты больше нет: говорим об этом, а не молчим
+    let dropped = false;
+    socket.on('disconnect', () => dropped = true);
+    socket.on('connect', () => { if (dropped) { dropped = false; alert({ ru: 'Связь с сервером прервалась, комната закрыта. Обновите страницу и начните игру заново.', en: 'The connection was lost and the room is closed. Reload the page to start again.', he: 'החיבור אבד והחדר נסגר. רעננו את הדף והתחילו מחדש.' }[lang]); } });
     socket.on('room_created', (code) => {
       currentCode = code;
       $('roomCode').textContent = code;
@@ -109,12 +124,12 @@
 
     function startRound() {
       if (!players.length) return;
-      socket.emit('start_round', currentCode);
+      socket.emit('start_round', currentCode, true);
     }
 
     socket.on('round_started', ({ actNumber, prompt, legacy, total }) => {
       stopSpeech();
-      round = { actNumber, prompt, legacy, count: 0, total }; hybrids = vote = null;
+      friend = ''; round = { actNumber, prompt, legacy, count: 0, total }; hybrids = vote = null;
       document.body.classList.remove('vivid');
       $('lobby').style.display = $('albumView').style.display = 'none';
       $('game').style.display = 'block';
@@ -123,12 +138,24 @@
     });
 
     socket.on('submission_progress', ({ count, total }) => { Object.assign(round, { count, total }); render(); });
-    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden'; render(); });
+    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden';
+      challenge = { n: Math.floor(Math.random() * 6), left: 30 }; $('answer').value = '';
+      challenge.timer = setInterval(() => { if (--challenge.left <= 0) endChallenge(); else $('clock').textContent = challenge.left; }, 1000);
+      $('clock').textContent = 30; render(); });
+    let challenge = null, friend = '';
+    function endChallenge() {
+      if (!challenge) return;
+      clearInterval(challenge.timer);
+      socket.emit('challenge_done', { code: currentCode, answer: $('answer').value, n: challenge.n });
+      challenge = null; render();
+    }
+    function callFriend(i) { const f = zooList()[i]; friend = f.name; socket.emit('set_friend', { code: currentCode, friend: f }); render(); }
+    document.addEventListener('play', e => { if (hybrids && e.target.closest?.('#hybridsContainer')) talk(e.target, hybrids[0].art); }, true);
     // существо оживает: звучит его мелодия (или веселый сигнал, если звука нет)
     let melody = null;
     function celebrate() {
       const h = hybrids && hybrids[0];
-      if (h && h.audio.data) { melody = new Audio(h.audio.data); melody.play().catch(() => {}); return; }
+      if (h && h.audio.data) { melody = new Audio(h.audio.data); melody.play().then(() => talk(melody, h.art)).catch(() => {}); return; }
       try { const c = new (window.AudioContext || window.webkitAudioContext)(); [2, 0, 4, 2].forEach((n, k) => note(c, n, 0, c.currentTime + .05 + k * .22)); } catch (e) {}
     }
 
@@ -145,6 +172,7 @@
 
     socket.on('show_album', (data) => {
       albumDataCache = data;
+      zooSave(data.history);
       $('game').style.display = 'none';
       $('albumView').style.display = 'block';
       render();
@@ -181,6 +209,12 @@
       $('voteStatus').style.display = $('roundControls').style.display = hybrids ? 'block' : 'none';
       $('soloVote').style.display = solo && hybrids && !won ? 'inline-block' : 'none';
       $('voteStatus').textContent = won ? outcome(hybrids[0], vote.twist) : vote ? `${t('votes')}: ${vote.votes} (${t('need')} ${vote.needed})` : t(solo ? 'voteSolo' : 'voteNow');
+
+      $('challenge').style.display = challenge ? 'block' : 'none';
+      if (challenge) { $('obstacle').textContent = t('ob')[challenge.n]; $('voteStatus').style.display = $('roundControls').style.display = $('soloVote').style.display = 'none'; }
+      const list = zooList();
+      $('zoo').style.display = list.length && !albumDataCache && (!round || (hybrids && !challenge)) ? 'block' : 'none';
+      $('zoo').innerHTML = `<p>${t('zoo')}</p>` + list.map((z, i) => `<button onclick="callFriend(${i})"><img src="${esc(z.art)}" alt="" style="width:80px;display:block"><bdi>${esc(z.name)}</bdi></button>`).join('') + (friend ? `<p><bdi>${esc(friend)}</bdi> ${t('coming')}</p>` : '');
 
       if (!albumDataCache) return;
       $('albumMeta').textContent = `${t('mode')} ${tr(albumDataCache.modeTitle)} | ${t('creators')}: ${albumDataCache.players.join(', ')}`;
