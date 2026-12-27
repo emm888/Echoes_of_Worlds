@@ -44,7 +44,7 @@ io.on('connection', (socket) => {
   const progress = room => io.to(room.hostId).emit('submission_progress', { count: room.total - room.pending.size, total: room.total });
 
   function reveal(code, room) {
-    room.phase = 'voting';
+    room.phase = 'challenge';
     const { art, audio, rule } = room.submissions;
     const hybrids = [];
     for (let i = 0; i < Math.max(art.length, audio.length, rule.length, 1); i++) {
@@ -56,8 +56,22 @@ io.on('connection', (socket) => {
     }
     room.history.push({ act: room.actNumber, prompt: room.currentPrompt, legacy: room.currentLegacy, hybrids });
     io.to(room.hostId).emit('reveal_hybrids', hybrids);
-    io.to(code).emit('start_voting');
   }
+
+  socket.on('challenge_done', ({ code, answer, n } = {}) => {
+    const room = hostRoom(code);
+    if (!room || room.phase !== 'challenge') return;
+    Object.assign(room.history.at(-1), { answer: String(answer || '').slice(0, 120), obstacle: Number(n) || 0 });
+    room.phase = 'voting';
+    io.to(code).emit('start_voting');
+  });
+
+  socket.on('set_friend', ({ code, friend } = {}) => {
+    const room = hostRoom(code);
+    if (!room || !friend || !isMedia(friend.art)) return;
+    room.friend = { zoo: true, name: String(friend.name).slice(0, 30), art: friend.art, cut: isMedia(friend.cut) ? friend.cut : null, rule: String(friend.rule || '').slice(0, 100),
+      change: { ru: 'Он соскучился и очень хочет помочь.', en: 'They missed you and really want to help.', he: 'הוא התגעגע ורוצה מאוד לעזור.' } };
+  });
 
   socket.on('set_mode', ({ code, mode } = {}) => {
     const room = hostRoom(code);
@@ -93,6 +107,7 @@ io.on('connection', (socket) => {
       legacy = { name: last.art.name, art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: room.history.at(-1).twist ?? null, mutation: pick(content.legacyMutations) };
     }
     if (legacy) legacy.change = legacy.change === null ? legacy.mutation : { n: legacy.change };
+    if (room.friend) { legacy = room.friend; room.friend = null; }
     room.currentLegacy = legacy;
     room.currentPrompt = prompt;
 
