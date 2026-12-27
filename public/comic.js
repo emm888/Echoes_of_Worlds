@@ -17,7 +17,7 @@ function village(c){
 }
 const backdrop = (c, p) => { const n = theme(p); n < 0 ? village(c) : scene(c, n); };
 const picture = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-async function creature(c, h, x, y, w, ht){
+async function drawHero(c, h, x, y, w, ht){
   const img = await picture(h.art.cut || h.art.data); if (!img) return;
   const k = Math.min(w / img.width, ht / img.height);
   c.save(); if (!h.art.cut) c.globalCompositeOperation = 'multiply';
@@ -40,7 +40,7 @@ function sheet(){
 async function framePage(item){
   const [k, c] = sheet(), h = item.hybrids[0];
   lines(c, `${t('frame')} ${item.act}. ${tr(item.prompt)}`, 45, 26);
-  c.save(); c.translate(0,180); backdrop(c, item.prompt); await creature(c, h, 150, 190, 500, 390);
+  c.save(); c.translate(0,180); backdrop(c, item.prompt); await drawHero(c, h, 150, 190, 500, 390);
   const rule = h.rule.data ?? t('honest');
   c.fillStyle = '#fff'; c.strokeStyle = '#2c2a29'; c.lineWidth = 4;
   c.beginPath(); c.rect(40,20,720,130); c.fill(); c.stroke();
@@ -56,10 +56,11 @@ async function framePage(item){
 async function drawComic(data){
   const box = document.getElementById('comicContainer'), input = document.getElementById('comicTitle'), run = drawComic.run = (drawComic.run || 0) + 1;
   const first = data.history.map(i => i.hybrids[0].art.name).find(Boolean);
-  if (!input.value) input.value = first ? `${first} ${t('friends')}` : t('title');
+  const auto = first ? `${first} ${t('friends')}` : t('title');
+  if (!input.value || input.value === input.dataset.auto) input.value = input.dataset.auto = auto;
   const all = data.history.map(i => i.hybrids[0]), last = data.history.at(-1);
   const parade = async (c, y) => { const n = all.length, cols = Math.min(n, 3), w = 780 / cols, ht = n > 3 ? 560 / Math.ceil(n / 3) : 460;
-    for (let i = 0; i < n; i++) await creature(c, all[i], 10 + (i % cols) * w, y + Math.floor(i / cols) * ht, w - 10, ht - 10); };
+    for (let i = 0; i < n; i++) await drawHero(c, all[i], 10 + (i % cols) * w, y + Math.floor(i / cols) * ht, w - 10, ht - 10); };
   const page = async (end) => {
     const [k, c] = sheet();
     if (last) { c.save(); c.scale(1, 1.8); backdrop(c, (end ? last : data.history[0]).prompt); c.restore(); }
