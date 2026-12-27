@@ -39,6 +39,7 @@ io.on('connection', (socket) => {
     socket.emit('room_created', code);
   });
 
+  const isMedia = d => typeof d === 'string' && /^data:(image|audio)\/[\w.+-]+;base64,[A-Za-z0-9+/=]*$/.test(d);
   const hostRoom = code => { const r = rooms.get(code); return r && r.hostId === socket.id ? r : null; };
   const progress = room => io.to(room.hostId).emit('submission_progress', { count: room.total - room.pending.size, total: room.total });
 
@@ -114,7 +115,7 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total });
   });
 
-  socket.on('submit_creation', ({ code, type, data } = {}) => {
+  socket.on('submit_creation', ({ code, type, data, happy } = {}) => {
     const room = rooms.get(code);
     const role = { art: 'artist', audio: 'sound', rule: 'lawmaker' }[type];
     if (!room || room.phase !== 'creating' || !role) return;
@@ -122,8 +123,8 @@ io.on('connection', (socket) => {
     const author = room.players.find(p => p.id === socket.id).name;
     let clean = null;
     if (type === 'rule') clean = String(data || '').slice(0, 100);
-    else if (typeof data === 'string' && /^data:(image|audio)\/[\w.+-]+;base64,[A-Za-z0-9+/=]*$/.test(data)) clean = data;
-    room.submissions[type].push({ data: clean, author });
+    else if (isMedia(data)) clean = data;
+    room.submissions[type].push({ data: clean, author, happy: type === 'art' && isMedia(happy) ? happy : null });
     progress(room);
     if (room.pending.size === 0) reveal(code, room);
   });
@@ -132,7 +133,10 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!room || room.phase !== 'voting' || !room.players.some(p => p.id === socket.id)) return;
     room.voters.add(socket.id);
-    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed: Math.ceil(room.players.length / 2) });
+    const needed = Math.ceil(room.players.length / 2);
+    const act = room.history.at(-1);
+    if (act && room.voters.size >= needed) act.alive = true;
+    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed });
   });
 
   socket.on('finish_game', (code) => {

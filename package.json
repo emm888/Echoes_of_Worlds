@@ -1,6 +1,6 @@
 {
   "name": "echoes-of-worlds",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Кооперативная творческая пати-игра Эхо Миров (с фильтрами голоса, Web Speech API и альбомом-комиксом)",
   "main": "server.js",
   "scripts": {
