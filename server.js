@@ -53,7 +53,7 @@ io.on('connection', (socket) => {
         rule: rule[i % rule.length] || { data: null, author: null }
       });
     }
-    room.history.push({ act: room.actNumber, prompt: room.currentPrompt, hybrids });
+    room.history.push({ act: room.actNumber, prompt: room.currentPrompt, legacy: room.currentLegacy, hybrids });
     io.to(room.hostId).emit('reveal_hybrids', hybrids);
     io.to(code).emit('start_voting');
   }
@@ -85,10 +85,13 @@ io.on('connection', (socket) => {
     const pick = list => list[Math.floor(Math.random() * list.length)];
     const modeObj = content.modes[room.mode];
     let prompt = { ...pick(modeObj.prompts) };
-    if (room.actNumber > 1 && room.history.length > 0) {
-      const m = pick(content.legacyMutations);
-      for (const l of Object.keys(prompt)) prompt[l] += ` (${m[l]})`;
+    // «Наследие»: существо из прошлого акта возвращается, показываем какое именно
+    let legacy = null;
+    const last = room.history.at(-1)?.hybrids[0];
+    if (last && (last.art.data || last.rule.data)) {
+      legacy = { art: last.art.data, rule: last.rule.data, change: pick(content.legacyMutations) };
     }
+    room.currentLegacy = legacy;
     room.currentPrompt = prompt;
 
     // 3+ игроков: по одной роли каждому; 1–2 игрока: три роли делятся между ними
@@ -105,10 +108,10 @@ io.on('connection', (socket) => {
         const pool = content.sparkHints[role === 'sound' ? 'soundDesigner' : role];
         return { role, hint: pick(pool) };
       });
-      io.to(player.id).emit('your_turn', { tasks: list, prompt });
+      io.to(player.id).emit('your_turn', { tasks: list, prompt, legacy });
     });
     room.total = room.pending.size;
-    io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, total: room.total });
+    io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total });
   });
 
   socket.on('submit_creation', ({ code, type, data } = {}) => {

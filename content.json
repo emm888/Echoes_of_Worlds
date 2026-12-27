@@ -4,7 +4,7 @@
     "he": "הדי עולמות",
     "ru": "Эхо Миров"
   },
-  "version": "2.1",
+  "version": "2.3",
   "modes": {
     "fairytale_6plus": {
       "title": {
@@ -422,29 +422,29 @@
   },
   "legacyMutations": [
     {
-      "en": "This object has suddenly grown as big as a five-story house.",
-      "he": "החפץ הזה גדל פתאום לגודל של בניין בן חמש קומות.",
-      "ru": "Этот объект внезапно вырос до размеров пятиэтажного дома."
+      "en": "It has suddenly grown as big as a five-story house.",
+      "he": "הוא גדל פתאום לגודל של בניין בן חמש קומות.",
+      "ru": "Оно вдруг выросло до размеров пятиэтажного дома."
     },
     {
-      "en": "The object is now completely transparent, but sings loudly whenever it moves.",
-      "he": "החפץ נעשה שקוף לגמרי, אבל עכשיו הוא שר בקול כשהוא זז.",
-      "ru": "Объект стал абсолютно прозрачным, но теперь громко поет при движении."
+      "en": "It is now completely invisible, but sings loudly whenever it moves.",
+      "he": "הוא נעשה שקוף לגמרי, אבל עכשיו הוא שר בקול כשהוא זז.",
+      "ru": "Оно стало совсем прозрачным, зато теперь громко поет, когда движется."
     },
     {
-      "en": "The object has learned to fly, but only backwards.",
-      "he": "החפץ למד לעוף, אבל רק אחורה.",
-      "ru": "Объект научился летать, но делает это только задом наперед."
+      "en": "It has learned to fly, but only backwards.",
+      "he": "הוא למד לעוף, אבל רק אחורה.",
+      "ru": "Оно научилось летать, но только задом наперед."
     },
     {
-      "en": "The object now attracts everything made of metal.",
-      "he": "עכשיו החפץ מושך אליו כל דבר ממתכת.",
-      "ru": "Теперь этот объект притягивает к себе все металлические предметы."
+      "en": "It now attracts everything made of metal.",
+      "he": "עכשיו הוא מושך אליו כל דבר ממתכת.",
+      "ru": "Теперь оно притягивает к себе всё металлическое."
     },
     {
-      "en": "The object has split in two, and its copy does the exact opposite.",
-      "he": "החפץ התפצל לשניים, והעותק שלו עושה בדיוק הפוך.",
-      "ru": "Объект раздвоился, и его копия ведет себя ровно наоборот."
+      "en": "It has split in two, and the copy does the exact opposite.",
+      "he": "הוא התפצל לשניים, והעותק שלו עושה בדיוק הפוך.",
+      "ru": "Оно раздвоилось, и копия делает всё наоборот."
     }
   ]
 }
