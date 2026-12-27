@@ -1,0 +1,13 @@
+{
+  "name": "echoes-of-worlds",
+  "version": "2.1.0",
+  "description": "Кооперативная творческая пати-игра Эхо Миров (с фильтрами голоса, Web Speech API и альбомом-комиксом)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  }
+}

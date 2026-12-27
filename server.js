@@ -1,0 +1,165 @@
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const path = require('path');
+const fs = require('fs');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { maxHttpBufferSize: 10e6 });
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (req, res) => {
+  res.redirect('/player.html');
+});
+
+const content = JSON.parse(fs.readFileSync(path.join(__dirname, 'content.json'), 'utf-8'));
+const rooms = new Map();
+
+function generateRoomCode() {
+  return Math.floor(1000 + Math.random() * 9000).toString();
+}
+
+io.on('connection', (socket) => {
+  socket.on('create_room', () => {
+    const code = generateRoomCode();
+    rooms.set(code, {
+      hostId: socket.id,
+      mode: 'fairytale_6plus',
+      actNumber: 0,
+      currentPrompt: '',
+      players: [],
+      submissions: { art: [], audio: [], rule: [] },
+      hybrids: [],
+      history: [],
+      votes: 0
+    });
+    socket.join(code);
+    socket.emit('room_created', code);
+  });
+
+  const hostRoom = code => { const r = rooms.get(code); return r && r.hostId === socket.id ? r : null; };
+  const progress = room => io.to(room.hostId).emit('submission_progress', { count: room.total - room.pending.size, total: room.total });
+
+  function reveal(code, room) {
+    room.phase = 'voting';
+    const { art, audio, rule } = room.submissions;
+    const hybrids = [];
+    for (let i = 0; i < Math.max(art.length, audio.length, rule.length, 1); i++) {
+      hybrids.push({
+        art: art[i % art.length] || { data: null, author: null },
+        audio: audio[i % audio.length] || { data: null, author: null },
+        rule: rule[i % rule.length] || { data: null, author: null }
+      });
+    }
+    room.history.push({ act: room.actNumber, prompt: room.currentPrompt, hybrids });
+    io.to(room.hostId).emit('reveal_hybrids', hybrids);
+    io.to(code).emit('start_voting');
+  }
+
+  socket.on('set_mode', ({ code, mode } = {}) => {
+    const room = hostRoom(code);
+    if (room && Object.hasOwn(content.modes, mode)) room.mode = mode;
+  });
+
+  socket.on('join_room', ({ code, name } = {}) => {
+    const room = rooms.get(code);
+    if (!room) return socket.emit('error_msg', 'notFound');
+    if (room.players.some(p => p.id === socket.id)) return;
+    const player = { id: socket.id, name: String(name || '?').slice(0, 30) };
+    room.players.push(player);
+    socket.join(code);
+    socket.emit('joined_success', { code, name: player.name });
+    io.to(room.hostId).emit('players_updated', room.players);
+  });
+
+  socket.on('start_round', (code) => {
+    const room = hostRoom(code);
+    if (!room || room.players.length === 0 || room.phase === 'creating') return;
+    room.actNumber += 1;
+    room.phase = 'creating';
+    room.submissions = { art: [], audio: [], rule: [] };
+    room.voters = new Set();
+
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    const modeObj = content.modes[room.mode];
+    let prompt = { ...pick(modeObj.prompts) };
+    if (room.actNumber > 1 && room.history.length > 0) {
+      const m = pick(content.legacyMutations);
+      for (const l of Object.keys(prompt)) prompt[l] += ` (${m[l]})`;
+    }
+    room.currentPrompt = prompt;
+
+    // 3+ игроков: по одной роли каждому; 1–2 игрока: три роли делятся между ними
+    const roles = ['artist', 'sound', 'lawmaker'];
+    const n = room.players.length, shift = room.actNumber - 1;
+    const tasks = room.players.map(() => []);
+    if (n >= 3) room.players.forEach((p, i) => tasks[i].push(roles[(i + shift) % 3]));
+    else roles.forEach((r, i) => tasks[(i + shift) % n].push(r));
+
+    room.pending = new Set();
+    room.players.forEach((player, i) => {
+      const list = tasks[i].map(role => {
+        room.pending.add(`${player.id}:${role}`);
+        const pool = content.sparkHints[role === 'sound' ? 'soundDesigner' : role];
+        return { role, hint: pick(pool) };
+      });
+      io.to(player.id).emit('your_turn', { tasks: list, prompt });
+    });
+    room.total = room.pending.size;
+    io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, total: room.total });
+  });
+
+  socket.on('submit_creation', ({ code, type, data } = {}) => {
+    const room = rooms.get(code);
+    const role = { art: 'artist', audio: 'sound', rule: 'lawmaker' }[type];
+    if (!room || room.phase !== 'creating' || !role) return;
+    if (!room.pending.delete(`${socket.id}:${role}`)) return;
+    const author = room.players.find(p => p.id === socket.id).name;
+    let clean = null;
+    if (type === 'rule') clean = String(data || '').slice(0, 100);
+    else if (typeof data === 'string' && /^data:(image|audio)\/[\w.+-]+;base64,[A-Za-z0-9+/=]*$/.test(data)) clean = data;
+    room.submissions[type].push({ data: clean, author });
+    progress(room);
+    if (room.pending.size === 0) reveal(code, room);
+  });
+
+  socket.on('vote_believe', (code) => {
+    const room = rooms.get(code);
+    if (!room || room.phase !== 'voting' || !room.players.some(p => p.id === socket.id)) return;
+    room.voters.add(socket.id);
+    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed: Math.ceil(room.players.length / 2) });
+  });
+
+  socket.on('finish_game', (code) => {
+    const room = hostRoom(code);
+    if (!room) return;
+    io.to(room.hostId).emit('show_album', {
+      modeTitle: content.modes[room.mode].title,
+      players: room.players.map(p => p.name),
+      history: room.history
+    });
+    io.to(code).emit('game_finished');
+  });
+
+  socket.on('disconnect', () => {
+    for (const [code, room] of rooms) {
+      if (room.hostId === socket.id) { io.to(code).emit('host_gone'); rooms.delete(code); continue; }
+      const i = room.players.findIndex(p => p.id === socket.id);
+      if (i < 0) continue;
+      room.players.splice(i, 1);
+      io.to(room.hostId).emit('players_updated', room.players);
+      if (room.phase !== 'creating') continue;
+      for (const key of room.pending) if (key.startsWith(socket.id + ':')) { room.pending.delete(key); room.total--; }
+      progress(room);
+      if (room.pending.size === 0 && room.players.length) reveal(code, room);
+      else if (room.players.length === 0) room.phase = 'lobby';
+    }
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log(`Сервер запущен на порту ${PORT}`);
+});

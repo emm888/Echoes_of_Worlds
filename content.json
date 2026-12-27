@@ -1,0 +1,450 @@
+{
+  "gameTitle": {
+    "en": "Echoes of Worlds",
+    "he": "הדי עולמות",
+    "ru": "Эхо Миров"
+  },
+  "version": "2.1",
+  "modes": {
+    "fairytale_6plus": {
+      "title": {
+        "en": "Fairytale (6+)",
+        "he": "אגדה (6+)",
+        "ru": "Сказка (6+)"
+      },
+      "timerSeconds": 45,
+      "prompts": [
+        {
+          "en": "A little cloud has lost its rain and is feeling sad above the desert.",
+          "he": "ענן קטן איבד את הגשם שלו ועצוב מעל המדבר.",
+          "ru": "Маленькое облако потеряло свой дождь и грустит над пустыней."
+        },
+        {
+          "en": "A giant cat has fallen asleep right across the only bridge into town.",
+          "he": "חתול ענק נרדם ממש לרוחב הגשר היחיד שמוביל לעיר.",
+          "ru": "Кот-великан уснул прямо поперек единственного моста в город."
+        },
+        {
+          "en": "Trees in the forest are growing music boxes instead of apples.",
+          "he": "ביער צמחו עצים שגדלות עליהם תיבות נגינה במקום תפוחים.",
+          "ru": "В лесу выросли деревья, на которых вместо яблок растут музыкальные шкатулки."
+        },
+        {
+          "en": "The royal cook accidentally made a soup that makes everyone weightless.",
+          "he": "הטבח המלכותי בישל בטעות מרק שגורם לכולם לרחף.",
+          "ru": "Королевский повар случайно сварил суп, который делает всех невесомыми."
+        },
+        {
+          "en": "A snail wants to win a race against a jet plane.",
+          "he": "חילזון רוצה לנצח במרוץ נגד מטוס סילון.",
+          "ru": "Улитка хочет выиграть гонку против реактивного самолета."
+        },
+        {
+          "en": "The sun is tangled in the branches of the tallest oak and can't get up.",
+          "he": "השמש הסתבכה בענפים של האלון הגבוה ביותר ולא מצליחה לקום.",
+          "ru": "Солнце запуталось в ветвях самого высокого дуба и не может встать."
+        },
+        {
+          "en": "The people of an underwater city forgot how to swim and walk the seabed in heavy boots.",
+          "he": "תושבי העיר התת-ימית שכחו איך שוחים, והם הולכים על הקרקעית במגפיים כבדים.",
+          "ru": "Жители подводного города забыли, как плавать, и ходят по дну в тяжелых сапогах."
+        },
+        {
+          "en": "A dragon sneezes soap bubbles instead of fire and can't warm up its cave.",
+          "he": "דרקון מתעטש בועות סבון במקום אש ולא מצליח לחמם את המערה שלו.",
+          "ru": "Дракон чихает мыльными пузырями вместо огня и не может согреть свою пещеру."
+        },
+        {
+          "en": "All the shadows in the village came alive and started dancing without their owners.",
+          "he": "כל הצללים בכפר התעוררו לחיים והתחילו לרקוד בלי הבעלים שלהם.",
+          "ru": "Все тени в деревне ожили и устроили танцы без своих хозяев."
+        },
+        {
+          "en": "A train made of sweets is stuck in a cotton-candy snowdrift.",
+          "he": "רכבת ממתקים נתקעה בערימת שלג מצמר גפן מתוק.",
+          "ru": "Поезд из сладостей застрял в сугробе из сахарной ваты."
+        },
+        {
+          "en": "The moon came down to drink from a lake and can't climb back into the sky.",
+          "he": "הירח ירד לאגם לשתות מים ולא מצליח לטפס בחזרה לשמיים.",
+          "ru": "Луна спустилась в озеро попить воды и не может забраться обратно на небо."
+        },
+        {
+          "en": "A little robot wants to learn to grow flowers on an iron planet.",
+          "he": "רובוט קטן רוצה ללמוד לגדל פרחים על כוכב מברזל.",
+          "ru": "Маленький робот хочет научиться выращивать цветы на железной планете."
+        },
+        {
+          "en": "The wind has mixed up all the signs in a fairytale town.",
+          "he": "הרוח ערבבה את כל השלטים בעיר האגדות.",
+          "ru": "Ветер перепутал все вывески и дорожные знаки в сказочном городе."
+        },
+        {
+          "en": "A turtle built a house on its back, but it's too tall and wobbles.",
+          "he": "צב בנה בית על הגב, אבל הוא יצא גבוה מדי והוא מתנדנד.",
+          "ru": "Черепаха построила дом на спине, но он оказался слишком высоким и шатается."
+        },
+        {
+          "en": "The stars fell into the grass, and the fireflies are trying to put them back.",
+          "he": "הכוכבים נפלו לדשא, ועכשיו הגחליליות מנסות להחזיר אותם למקום.",
+          "ru": "Звезды упали в траву, и теперь светлячки пытаются вернуть их на место."
+        }
+      ]
+    },
+    "expedition_12plus": {
+      "title": {
+        "en": "Expedition (12+)",
+        "he": "משלחת (12+)",
+        "ru": "Экспедиция (12+)"
+      },
+      "timerSeconds": 35,
+      "prompts": [
+        {
+          "en": "Your airship is caught in a storm of frozen memories in the middle of the ocean.",
+          "he": "ספינת האוויר שלכם נקלעה לסערה של זיכרונות קפואים באמצע האוקיינוס.",
+          "ru": "Ваш дирижабль попал в шторм из застывших воспоминаний посреди океана."
+        },
+        {
+          "en": "An ancient lighthouse shines darkness instead of light and attracts strange creatures.",
+          "he": "מגדלור עתיק מאיר בחושך במקום באור ומושך יצורים משונים.",
+          "ru": "Древний маяк светит темнотой вместо света, притягивая странных существ."
+        },
+        {
+          "en": "You found an island where time runs backwards, but only on Tuesdays.",
+          "he": "מצאתם אי שבו הזמן זורם אחורה, אבל רק בימי שלישי.",
+          "ru": "Вы нашли остров, где время течет в обратную сторону, но только по вторникам."
+        },
+        {
+          "en": "An underground city is powered by loud laughter, and boredom has set in.",
+          "he": "עיר תת-קרקעית מקבלת אנרגיה מצחוק רם, אבל השתלט עליה שעמום.",
+          "ru": "Подземный город питается энергией громкого смеха, но в городе наступила скука."
+        },
+        {
+          "en": "A ghost ship demands payment from your crew, not in gold but in an unusual skill.",
+          "he": "ספינת רפאים דורשת מהצוות שלכם תשלום על המעבר: לא בזהב אלא בכישרון לא רגיל.",
+          "ru": "Корабль-призрак требует у вашей команды плату за проход не золотом, а необычным навыком."
+        },
+        {
+          "en": "In the library of forgotten things, characters from unfinished books have come alive.",
+          "he": "בספריית הדברים הנשכחים התעוררו לחיים דמויות מספרים שלא הושלמו.",
+          "ru": "В библиотеке забытых вещей ожили персонажи недописанных книг."
+        },
+        {
+          "en": "Gravity in the gorge pulls sideways, and you have to get a fragile cargo across.",
+          "he": "כוח המשיכה בקניון פועל הצידה, ואתם צריכים להעביר מטען שביר.",
+          "ru": "Гравитация в ущелье работает горизонтально, и вам нужно переправить хрупкий груз."
+        },
+        {
+          "en": "A mechanical forest is rusting from an endless acid downpour.",
+          "he": "יער מכני מתחיל להחליד בגלל גשם חומצי שלא נגמר.",
+          "ru": "Механический лес начинает ржаветь из-за бесконечного кислотного ливня."
+        },
+        {
+          "en": "You found a door in the middle of the desert, and you can hear the ocean behind it.",
+          "he": "גיליתם דלת באמצע המדבר, ומאחוריה נשמע רעש של אוקיינוס.",
+          "ru": "Вы обнаружили дверь посреди пустыни, за которой слышен шум океана."
+        },
+        {
+          "en": "The people of a floating archipelago communicate only with echoes and mirrors.",
+          "he": "תושבי איים מרחפים מתקשרים רק בעזרת הדים ומראות.",
+          "ru": "Жители парящего архипелага общаются только с помощью эха и зеркал."
+        },
+        {
+          "en": "Your compass doesn't point north. It points to what each of you fears most.",
+          "he": "המצפן שלכם לא מצביע צפונה, אלא על מה שכל אחד מכם הכי פוחד ממנו.",
+          "ru": "Ваш компас показывает не на север, а на то, чего каждый из вас боится больше всего."
+        },
+        {
+          "en": "A glass bridge over a chasm cracks at any loud word.",
+          "he": "גשר זכוכית מעל תהום נסדק מכל מילה רמה.",
+          "ru": "Стеклянный мост через пропасть трескается от любого громкого слова."
+        },
+        {
+          "en": "In an abandoned observatory, a telescope shows the future five minutes ahead.",
+          "he": "במצפה כוכבים נטוש יש טלסקופ שמראה את העתיד חמש דקות מראש.",
+          "ru": "В заброшенной обсерватории телескоп показывает будущее на 5 минут вперед."
+        },
+        {
+          "en": "A sandstorm of tiny clock gears is stopping every machine.",
+          "he": "סופת חול של גלגלי שעון זעירים עוצרת כל מנגנון.",
+          "ru": "Песчаная буря состоит из мелких часовых шестеренок, которые останавливают механизмы."
+        },
+        {
+          "en": "You need to put to sleep a stone guard who never closes his eyes.",
+          "he": "אתם צריכים להרדים שומר אבן שאף פעם לא עוצם עיניים.",
+          "ru": "Вам нужно усыпить каменного стража, который никогда не закрывает глаза."
+        }
+      ]
+    },
+    "absurd_16plus": {
+      "title": {
+        "en": "Absurd (16+)",
+        "he": "אבסורד (16+)",
+        "ru": "Абсурд (16+)"
+      },
+      "timerSeconds": 20,
+      "prompts": [
+        {
+          "en": "You urgently need to explain \"the smell of Monday\" to aliens.",
+          "he": "אתם חייבים להסביר לחייזרים בדחיפות מה זה \"ריח של יום ראשון בבוקר\".",
+          "ru": "Нужно срочно объяснить инопланетянам, что такое «запах понедельника»."
+        },
+        {
+          "en": "You're stuck in an elevator between the fifth floor and the meaning of life.",
+          "he": "נתקעתם במעלית בין הקומה החמישית למשמעות החיים.",
+          "ru": "Вы застряли в лифте между пятым этажом и смыслом жизни."
+        },
+        {
+          "en": "Someone stole your boss's charisma, and it escaped into the sewers.",
+          "he": "גנבו לבוס שלכם את הכריזמה, והיא ברחה לביוב.",
+          "ru": "У вашего начальника украли харизму, и она сбежала в канализацию."
+        },
+        {
+          "en": "You have to negotiate with a living toaster that has seized the kitchen.",
+          "he": "אתם צריכים לנהל משא ומתן עם טוסטר חי שהשתלט על המטבח.",
+          "ru": "Нужно провести переговоры с ожившим тостером, который захватил кухню."
+        },
+        {
+          "en": "The city is under quarantine because of an outbreak of sudden honesty.",
+          "he": "בעיר הוכרז סגר בגלל מגפה של כנות פתאומית.",
+          "ru": "В городе объявили карантин из-за эпидемии внезапной честности."
+        },
+        {
+          "en": "You need to sell snow to a yeti using only gestures and strange noises.",
+          "he": "אתם צריכים למכור שלג ליטי, רק בעזרת תנועות ידיים וקולות משונים.",
+          "ru": "Вам нужно продать снег йети, используя только жесты и странные звуки."
+        },
+        {
+          "en": "Schrödinger's cat left the box and is demanding child support for both states.",
+          "he": "החתול של שרדינגר יצא מהקופסה ודורש מזונות על שני המצבים.",
+          "ru": "Кот Шрёдингера вышел из коробки и требует алименты за оба состояния."
+        },
+        {
+          "en": "All the world's bureaucracy has turned into a giant paper maze.",
+          "he": "כל הבירוקרטיה בעולם הפכה למבוך ענק מנייר.",
+          "ru": "Вся бюрократия мира материализовалась в виде гигантского бумажного лабиринта."
+        },
+        {
+          "en": "You need to fix a time machine with blue duct tape and a philosophical argument.",
+          "he": "אתם צריכים לתקן מכונת זמן בעזרת איזולירבנד כחול וויכוח פילוסופי.",
+          "ru": "Нужно починить машину времени с помощью синей изоленты и философского спора."
+        },
+        {
+          "en": "Your shadow is suing you for poor working conditions.",
+          "he": "הצל שלכם תבע אתכם בגלל תנאי עבודה גרועים.",
+          "ru": "Ваша тень подала на вас в суд за плохие условия труда."
+        },
+        {
+          "en": "An island of lost left socks has formed in the ocean and declared independence.",
+          "he": "באוקיינוס נוצר אי של גרביים שמאליות אבודות, והוא הכריז על עצמאות.",
+          "ru": "В океане образовался остров из потерянных левых носков, и он объявил независимость."
+        },
+        {
+          "en": "You need to talk a black hole out of swallowing your favorite sofa.",
+          "he": "אתם צריכים לשכנע חור שחור לא לבלוע את הספה האהובה עליכם.",
+          "ru": "Вам нужно переубедить черную дыру не засасывать ваш любимый диван."
+        },
+        {
+          "en": "The dreams of everyone in the city are accidentally playing on the main billboard.",
+          "he": "החלומות של כל תושבי העיר משודרים בטעות על שלט החוצות הראשי בכיכר.",
+          "ru": "Сны всех жителей мегаполиса случайно транслируются на главный билборд площади."
+        },
+        {
+          "en": "You're at an auction where people pay with awkward moments from their past.",
+          "he": "הגעתם למכירה פומבית שבה משלמים במצבים מביכים מהעבר.",
+          "ru": "Вы попали на аукцион, где вместо денег расплачиваются неловкими ситуациями из прошлого."
+        },
+        {
+          "en": "You need to build a shelter against a rain of other people's unwanted advice.",
+          "he": "אתם צריכים לבנות מקלט מגשם של עצות שאף אחד לא ביקש.",
+          "ru": "Нужно построить убежище от дождя из чужих непрошеных советов."
+        }
+      ]
+    }
+  },
+  "sparkHints": {
+    "artist": [
+      {
+        "en": "Draw something with wings but no legs.",
+        "he": "ציירו משהו שיש לו כנפיים אבל אין לו רגליים.",
+        "ru": "Нарисуй что-то, у чего есть крылья, но нет ног."
+      },
+      {
+        "en": "Combine a kitchen appliance and an animal.",
+        "he": "חברו מכשיר מטבח עם חיה.",
+        "ru": "Соедини кухонный прибор и животное."
+      },
+      {
+        "en": "Draw an object that looks like a spring or a spiral.",
+        "he": "ציירו חפץ שנראה כמו קפיץ או ספירלה.",
+        "ru": "Нарисуй предмет, который выглядит как пружина или спираль."
+      },
+      {
+        "en": "Draw a creature with three eyes and an umbrella.",
+        "he": "ציירו יצור עם שלוש עיניים ומטרייה.",
+        "ru": "Изобрази существо с тремя глазами и зонтиком."
+      },
+      {
+        "en": "Draw a vehicle that runs on soap bubbles.",
+        "he": "ציירו כלי תחבורה שנוסע על בועות סבון.",
+        "ru": "Нарисуй транспорт, который работает на мыльных пузырях."
+      },
+      {
+        "en": "Sketch a key to a door that doesn't exist.",
+        "he": "שרטטו מפתח לדלת שלא קיימת.",
+        "ru": "Сделай набросок ключа от двери, которой не существует."
+      },
+      {
+        "en": "Draw a giant musical instrument.",
+        "he": "ציירו כלי נגינה ענקי.",
+        "ru": "Нарисуй гигантский музыкальный инструмент."
+      },
+      {
+        "en": "Draw something very sticky and stretchy.",
+        "he": "ציירו משהו דביק ונמתח במיוחד.",
+        "ru": "Изобрази что-то очень липкое и тянущееся."
+      },
+      {
+        "en": "Draw a hat you could live in.",
+        "he": "ציירו כובע שאפשר לגור בתוכו.",
+        "ru": "Нарисуй шляпу, в которой можно жить."
+      },
+      {
+        "en": "Combine a wheel, an eye and a lightning bolt.",
+        "he": "חברו גלגל, עין וברק.",
+        "ru": "Соедини колесо, глаз и молнию."
+      }
+    ],
+    "soundDesigner": [
+      {
+        "en": "Make the sound of a giant bubble popping.",
+        "he": "עשו קול של בועה ענקית שמתפוצצת.",
+        "ru": "Изобрази звук лопающегося гигантского пузыря."
+      },
+      {
+        "en": "Record a creaky door complaining about life.",
+        "he": "הקליטו דלת חורקת שמתלוננת על החיים.",
+        "ru": "Запиши звук скрипучей двери, которая жалуется на жизнь."
+      },
+      {
+        "en": "Hiss like a cat that just saw a cucumber.",
+        "he": "נשפו כמו חתול שראה מלפפון.",
+        "ru": "Изобрази шипение кота, который увидел огурец."
+      },
+      {
+        "en": "Tap the table as if a tiny train is coming.",
+        "he": "תופפו על השולחן כאילו מתקרבת רכבת זעירה.",
+        "ru": "Постучи по столу так, будто приближается крошечный поезд."
+      },
+      {
+        "en": "Make the sound of a robot kettle boiling.",
+        "he": "עשו קול של קומקום רובוטי רותח.",
+        "ru": "Изобрази звук закипающего чайника-робота."
+      },
+      {
+        "en": "Record the whisper of wind in an empty bottle.",
+        "he": "הקליטו לחישה של רוח בתוך בקבוק ריק.",
+        "ru": "Запиши шепот ветра в пустой бутылке."
+      },
+      {
+        "en": "Make the sound of something turning invisible.",
+        "he": "עשו את הצליל של חפץ שנעלם מהעין.",
+        "ru": "Изобрази звук, с которым предмет становится невидимым."
+      },
+      {
+        "en": "Make the sound of a spring shooting into the ceiling.",
+        "he": "עשו קול של קפיץ שעף לתקרה.",
+        "ru": "Сделай звук пружины, которая выстрелила в потолок."
+      },
+      {
+        "en": "Snore like a sleeping dragon.",
+        "he": "נחרו כמו דרקון ישן.",
+        "ru": "Изобрази храп спящего дракона."
+      },
+      {
+        "en": "Record someone sipping outer space through a straw.",
+        "he": "הקליטו קול של מישהו ששותה את החלל בקשית.",
+        "ru": "Запиши звук, будто кто-то пьет космос через трубочку."
+      }
+    ],
+    "lawmaker": [
+      {
+        "en": "Works only when one of the players is standing on one leg.",
+        "he": "עובד רק כשאחד השחקנים עומד על רגל אחת.",
+        "ru": "Работает только тогда, когда кто-то из игроков стоит на одной ноге."
+      },
+      {
+        "en": "Attracts everything yellow.",
+        "he": "מושך אליו כל דבר צהוב.",
+        "ru": "Притягивает к себе все предметы желтого цвета."
+      },
+      {
+        "en": "Turns any loud noise into confetti.",
+        "he": "הופך כל רעש חזק לקונפטי.",
+        "ru": "Превращает любой громкий звук в конфетти."
+      },
+      {
+        "en": "Grows bigger every time someone praises it.",
+        "he": "גדל בכל פעם שמחמיאים לו.",
+        "ru": "Увеличивается в размерах каждый раз, когда его хвалят."
+      },
+      {
+        "en": "Makes everyone nearby speak only in rhyme.",
+        "he": "גורם לכל מי שבסביבה לדבר רק בחרוזים.",
+        "ru": "Заставляет всех вокруг говорить только в рифму."
+      },
+      {
+        "en": "Cancels gravity within three meters.",
+        "he": "מבטל את כוח המשיכה ברדיוס של שלושה מטרים.",
+        "ru": "Отменяет гравитацию в радиусе трех метров."
+      },
+      {
+        "en": "Can walk through walls but is afraid of drafts.",
+        "he": "יכול לעבור דרך קירות, אבל פוחד מרוח פרצים.",
+        "ru": "Может проходить сквозь стены, но боится сквозняков."
+      },
+      {
+        "en": "Makes everything around it soft as a marshmallow.",
+        "he": "הופך את כל מה שמסביב לרך כמו מרשמלו.",
+        "ru": "Делает все вокруг мягким, как зефир."
+      },
+      {
+        "en": "Runs on the energy of genuine surprise.",
+        "he": "פועל על אנרגיה של הפתעה אמיתית.",
+        "ru": "Работает на энергии искреннего удивления."
+      },
+      {
+        "en": "Swaps up and down for anyone who touches it.",
+        "he": "מחליף בין למעלה ולמטה לכל מי שנוגע בו.",
+        "ru": "Меняет местами верх и низ у любого, кто к нему прикоснется."
+      }
+    ]
+  },
+  "legacyMutations": [
+    {
+      "en": "This object has suddenly grown as big as a five-story house.",
+      "he": "החפץ הזה גדל פתאום לגודל של בניין בן חמש קומות.",
+      "ru": "Этот объект внезапно вырос до размеров пятиэтажного дома."
+    },
+    {
+      "en": "The object is now completely transparent, but sings loudly whenever it moves.",
+      "he": "החפץ נעשה שקוף לגמרי, אבל עכשיו הוא שר בקול כשהוא זז.",
+      "ru": "Объект стал абсолютно прозрачным, но теперь громко поет при движении."
+    },
+    {
+      "en": "The object has learned to fly, but only backwards.",
+      "he": "החפץ למד לעוף, אבל רק אחורה.",
+      "ru": "Объект научился летать, но делает это только задом наперед."
+    },
+    {
+      "en": "The object now attracts everything made of metal.",
+      "he": "עכשיו החפץ מושך אליו כל דבר ממתכת.",
+      "ru": "Теперь этот объект притягивает к себе все металлические предметы."
+    },
+    {
+      "en": "The object has split in two, and its copy does the exact opposite.",
+      "he": "החפץ התפצל לשניים, והעותק שלו עושה בדיוק הפוך.",
+      "ru": "Объект раздвоился, и его копия ведет себя ровно наоборот."
+    }
+  ]
+}

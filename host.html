@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Эхо Миров — Общий экран</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f1ea; color: #2c2a29; text-align: center; padding: 20px; transition: background 1s; }
+    body.vivid { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); }
+    .box { background: white; border-radius: 16px; padding: 24px; max-width: 860px; margin: 20px auto; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+    .code { font-size: 48px; font-weight: bold; letter-spacing: 6px; color: #d9534f; }
+    select, button { font-size: 17px; padding: 12px 22px; border-radius: 10px; margin: 6px; }
+    button { background: #2b5876; color: white; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1e3f56; }
+    button.finish { background: #6f42c1; }
+    button.download { background: #28a745; }
+    .hybrid-card { border: 2px dashed #ccc; border-radius: 12px; padding: 16px; margin: 16px 0; background: #fffdf9; }
+    img.art-img { max-width: 260px; border: 1px solid #eee; border-radius: 8px; background: white; }
+    .comic-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 20px; }
+    .comic-panel { border: 3px solid #2c2a29; border-radius: 12px; padding: 14px; width: 250px; background: #fffdf9; text-align: left; box-shadow: 4px 4px 0px #2c2a29; }
+    .comic-panel h4 { margin: 0 0 8px 0; color: #d9534f; font-size: 14px; text-transform: uppercase; }
+    .comic-panel p.prompt { font-size: 12px; color: #555; font-style: italic; margin-bottom: 10px; }
+    .comic-panel img { width: 100%; height: 180px; object-fit: contain; border: 1px solid #ddd; background: white; border-radius: 6px; }
+    .comic-panel .speech-bubble { background: #fff3cd; border: 1px solid #2c2a29; border-radius: 10px; padding: 8px; margin-top: 8px; font-size: 13px; font-weight: bold; }
+    .comic-panel { text-align: start !important; }
+    #soloFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #faf8f5; visibility: hidden; }
+    .hybrid-card { overflow-wrap: anywhere; }
+    .hybrid-card img, .hybrid-card audio { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <select id="langSelect" onchange="setLang(this.value)" aria-label="Language"><option value="en">English</option><option value="he">עברית</option><option value="ru">Русский</option></select>
+  <h1>✨ <span data-t="title"></span></h1>
+
+  <div id="lobby" class="box">
+    <div id="joinInfo">
+      <p><span data-t="open"></span> <b id="joinUrl" dir="ltr"></b> <span data-t="andCode"></span></p>
+      <div id="roomCode" class="code">----</div>
+    </div>
+    <div>
+      <label data-t="mode"></label>
+      <select id="modeSelect" onchange="changeMode()">
+        <option value="fairytale_6plus">Сказка (6+)</option>
+        <option value="expedition_12plus">Экспедиция (12+)</option>
+        <option value="absurd_16plus">Абсурд (16+)</option>
+      </select>
+    </div>
+    <div id="roster"><h3><span data-t="joined"></span> (<span id="playerCount">0</span>):</h3>
+    <div id="playerList"></div></div>
+    <br>
+    <button id="startBtn" onclick="startRound()" data-t="start"></button>
+    <div id="soloLink"><button class="finish" onclick="location.href='/host.html?solo=1&lang='+lang" data-t="alone"></button></div>
+  </div>
+
+  <div id="game" class="box" style="display:none;">
+    <div id="actBadge" style="font-weight:bold; color:#2b5876; text-transform:uppercase; font-size:14px;"></div>
+    <h2 id="promptText"></h2>
+    <p id="progressText"></p>
+    <div id="hybridsContainer"></div>
+    <h3 id="voteStatus" style="display:none;"></h3>
+    <button id="soloVote" class="download" style="display:none;" onclick="soloBelieve()" data-t="believe"></button>
+    <div id="roundControls" style="display:none; margin-top:16px;">
+      <button onclick="startRound()" data-t="next"></button>
+      <button class="finish" onclick="finishGame()" data-t="finish"></button>
+    </div>
+  </div>
+
+  <div id="albumView" class="box" style="display:none;">
+    <h2 data-t="album"></h2>
+    <p id="albumMeta" style="color:#555;"></p>
+    <div id="comicContainer" class="comic-grid"></div>
+    <div style="margin-top:24px;">
+      <button class="download" onclick="downloadComicPNG()" data-t="png"></button>
+      <button class="download" style="background:#17a2b8;" onclick="downloadComicHTML()" data-t="html"></button>
+      <button onclick="location.reload()" data-t="again"></button>
+    </div>
+  </div>
+
+  <iframe id="soloFrame" allow="microphone" title="player"></iframe>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/i18n.js"></script>
+  <script>
+    const socket = io();
+    const solo = params.get('solo') === '1';
+    const $ = id => document.getElementById(id);
+    let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null;
+
+    socket.emit('create_room');
+    socket.on('room_created', (code) => {
+      currentCode = code;
+      $('roomCode').textContent = code;
+      if (solo) $('soloFrame').src = `/player.html?solo=1&code=${code}&lang=${lang}`;
+    });
+
+    function changeMode() { socket.emit('set_mode', { code: currentCode, mode: $('modeSelect').value }); }
+    socket.on('players_updated', (list) => { players = list; render(); });
+    socket.on('host_gone', () => {});
+
+    function startRound() {
+      if (!players.length) return;
+      socket.emit('start_round', currentCode);
+    }
+
+    socket.on('round_started', ({ actNumber, prompt, total }) => {
+      round = { actNumber, prompt, count: 0, total }; hybrids = vote = null;
+      document.body.classList.remove('vivid');
+      $('lobby').style.display = $('albumView').style.display = 'none';
+      $('game').style.display = 'block';
+      render();
+      if (solo) $('soloFrame').style.visibility = 'visible';
+    });
+
+    socket.on('submission_progress', ({ count, total }) => { Object.assign(round, { count, total }); render(); });
+    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden'; render(); });
+    socket.on('vote_updated', (v) => {
+      vote = v;
+      if (v.votes >= v.needed) document.body.classList.add('vivid');
+      render();
+    });
+
+    function soloBelieve() { $('soloFrame').contentWindow.sendVote(); }
+    function finishGame() { socket.emit('finish_game', currentCode); }
+
+    socket.on('show_album', (data) => {
+      albumDataCache = data;
+      $('game').style.display = 'none';
+      $('albumView').style.display = 'block';
+      render();
+    });
+
+    const name = (author, fallback) => `<bdi>${esc(author ?? t(fallback))}</bdi>`;
+    const ruleText = r => esc(r.data ?? t('honest'));
+
+    function render() {
+      $('joinUrl').textContent = location.host + '/player.html';
+      $('playerCount').textContent = players.length;
+      $('playerList').textContent = players.map(p => p.name).join(', ') || t('waiting');
+      $('joinInfo').style.display = $('roster').style.display = $('soloLink').style.display = solo ? 'none' : 'block';
+      [...$('modeSelect').options].forEach(o => o.textContent = { en: { f: 'Fairytale (6+)', e: 'Expedition (12+)', a: 'Absurd (16+)' }, he: { f: 'אגדה (6+)', e: 'משלחת (12+)', a: 'אבסורד (16+)' }, ru: { f: 'Сказка (6+)', e: 'Экспедиция (12+)', a: 'Абсурд (16+)' } }[lang][o.value[0]]);
+      try { if (solo) $('soloFrame').contentWindow.setLang(lang); } catch (e) {}
+
+      if (round) {
+        $('actBadge').textContent = `${t('act')} ${round.actNumber}`;
+        $('promptText').textContent = tr(round.prompt);
+        $('progressText').textContent = hybrids ? t('revealed') : `${t('creating')} ${t('ready')}: ${round.count} ${t('of')} ${round.total}`;
+      }
+      $('hybridsContainer').innerHTML = (hybrids || []).map((h, i) => `
+        <div class="hybrid-card">
+          <h3>${t('entity')} #${i + 1}</h3>
+          ${h.art.data ? `<img class="art-img" src="${h.art.data}" />` : `<p>${t('noArt')}</p>`}
+          <p><small>${t('artist')}: ${name(h.art.author, 'nobody')}</small></p>
+          ${h.audio.data ? `<audio controls src="${h.audio.data}"></audio>` : `<p>${t('noSound')}</p>`}
+          <p><small>${t('sounder')}: ${name(h.audio.author, 'nobody')}</small></p>
+          <p style="font-size:20px;"><b>${t('rule')}:</b> <bdi>${ruleText(h.rule)}</bdi></p>
+          <p><small>${t('ruleBy')}: ${name(h.rule.author, 'fate')}</small></p>
+        </div>`).join('');
+      const won = vote && vote.votes >= vote.needed;
+      $('voteStatus').style.display = $('roundControls').style.display = hybrids ? 'block' : 'none';
+      $('soloVote').style.display = solo && hybrids && !won ? 'inline-block' : 'none';
+      $('voteStatus').textContent = won ? t('alive') : vote ? `${t('votes')}: ${vote.votes} (${t('need')} ${vote.needed})` : t(solo ? 'voteSolo' : 'voteNow');
+
+      if (!albumDataCache) return;
+      $('albumMeta').textContent = `${t('mode')} ${tr(albumDataCache.modeTitle)} | ${t('creators')}: ${albumDataCache.players.join(', ')}`;
+      $('comicContainer').innerHTML = albumDataCache.history.map(item => {
+        const h = item.hybrids[0];
+        return `<div class="comic-panel">
+          <h4>${t('frame')} ${item.act}</h4>
+          <p class="prompt">${esc(tr(item.prompt))}</p>
+          ${h.art.data ? `<img src="${h.art.data}" />` : `<div style="height:180px;display:flex;align-items:center;justify-content:center;background:#eee;">${t('noArt')}</div>`}
+          <div class="speech-bubble" dir="auto">${ruleText(h.rule)}</div>
+          ${h.audio.data ? `<audio controls src="${h.audio.data}" style="width:100%;margin-top:8px;height:32px;"></audio>` : ''}
+          <p style="font-size:11px;color:#777;margin-top:6px;">${t('authors')}: ${name(h.art.author, 'nobody')}, ${name(h.audio.author, 'nobody')}, ${name(h.rule.author, 'fate')}</p>
+        </div>`;
+      }).join('');
+    }
+
+    // Генерация единого PNG-изображения комикса на Canvas
+    async function downloadComicPNG() {
+      if (!albumDataCache || !albumDataCache.history.length) return;
+      const panels = albumDataCache.history;
+      const panelW = 340, panelH = 440, gap = 24, headerH = 90;
+      const canvas = document.createElement('canvas');
+      const rtl = lang === 'he';
+      canvas.width = panels.length * (panelW + gap) + gap;
+      canvas.height = headerH + panelH + gap * 2;
+      const ctx = canvas.getContext('2d');
+      ctx.direction = rtl ? 'rtl' : 'ltr';
+      ctx.textAlign = rtl ? 'right' : 'left';
+      const at = (left, width, pad) => rtl ? left + width - pad : left + pad;
+
+      ctx.fillStyle = '#f4f1ea';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#1e3f56';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(`✨ ${t('title')}`, at(0, canvas.width, gap), 45);
+      ctx.fillStyle = '#555';
+      ctx.font = '16px sans-serif';
+      ctx.fillText(`${t('creators')}: ${albumDataCache.players.join(', ')}`, at(0, canvas.width, gap), 72);
+
+      for (let i = 0; i < panels.length; i++) {
+        const item = panels[i];
+        const h = item.hybrids[0];
+        const x = gap + (rtl ? panels.length - 1 - i : i) * (panelW + gap);
+        const y = headerH;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#2c2a29';
+        ctx.lineWidth = 3;
+        ctx.fillRect(x, y, panelW, panelH);
+        ctx.strokeRect(x, y, panelW, panelH);
+
+        ctx.fillStyle = '#d9534f';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(`${t('frame')} ${item.act}`, at(x, panelW, 16), y + 28);
+
+        ctx.fillStyle = '#555';
+        ctx.font = 'italic 13px sans-serif';
+        wrapText(ctx, tr(item.prompt), at(x, panelW, 16), y + 50, panelW - 32, 17, 3);
+
+        if (h.art.data) {
+          const img = await loadImage(h.art.data);
+          ctx.drawImage(img, x + 30, y + 110, 280, 210);
+        }
+
+        ctx.fillStyle = '#fff3cd';
+        ctx.fillRect(x + 16, y + 335, panelW - 32, 65);
+        ctx.strokeRect(x + 16, y + 335, panelW - 32, 65);
+
+        ctx.fillStyle = '#2c2a29';
+        ctx.font = 'bold 14px sans-serif';
+        wrapText(ctx, h.rule.data ?? t('honest'), at(x, panelW, 24), y + 356, panelW - 48, 18, 3);
+      }
+
+      const link = document.createElement('a');
+      link.download = 'Echoes_of_Worlds_Comic.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function loadImage(src) {
+      return new Promise(res => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.src = src;
+      });
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = text.split(' ');
+      let line = '', lineCount = 0;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+          ctx.fillText(line, x, y);
+          line = words[n] + ' ';
+          y += lineHeight;
+          lineCount++;
+          if (lineCount >= maxLines) break;
+        } else {
+          line = testLine;
+        }
+      }
+      if (lineCount < maxLines) ctx.fillText(line, x, y);
+    }
+
+    // Скачивание автономного HTML-альбома с сохранением всех аудиозаписей
+    function downloadComicHTML() {
+      const content = document.getElementById('comicContainer').innerHTML;
+      const meta = document.getElementById('albumMeta').innerText;
+      const html = `<!DOCTYPE html><html lang="${lang}" dir="${document.documentElement.dir}"><head><meta charset="UTF-8"><title>${t('title')}</title><style>
+        body{font-family:sans-serif;background:#f4f1ea;padding:24px;text-align:center;}
+        .grid{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin-top:20px;}
+        .comic-panel{border:3px solid #2c2a29;border-radius:12px;padding:16px;width:280px;background:#fffdf9;text-align:start;box-shadow:4px 4px 0 #2c2a29;}
+        .comic-panel h4{color:#d9534f;margin:0 0 8px 0;}
+        .comic-panel img{width:100%;height:200px;object-fit:contain;border:1px solid #ddd;background:#fff;}
+        .speech-bubble{background:#fff3cd;border:1px solid #2c2a29;border-radius:8px;padding:8px;margin-top:8px;font-weight:bold;}
+        .hybrid-card { overflow-wrap: anywhere; }
+    .hybrid-card img, .hybrid-card audio { max-width: 100%; }
+  </style></head><body><h1>✨ ${t('title')}</h1><p>${esc(meta)}</p><div class="grid">${content}</div></body></html>`;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const link = document.createElement('a');
+      link.download = 'Echoes_of_Worlds_Album.html';
+      link.href = URL.createObjectURL(blob);
+      link.click();
+    }
+
+    applyLang();
+  </script>
+</body>
+</html>
