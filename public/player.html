@@ -43,6 +43,8 @@
     <h3 data-t="draw"></h3>
     <button class="spark" onclick="toggleSpark('artSpark')" data-t="spark"></button>
     <div id="artSpark" class="hint-box"></div>
+    <div class="row" id="guestRow"></div>
+    <p id="guestHint" style="margin:2px; font-size:13px;"></p>
     <div class="row" id="modes"></div>
     <canvas id="pad" width="800" height="600"></canvas>
     <p id="colorHint" style="margin:4px; font-size:13px;"></p>
@@ -160,8 +162,8 @@
       } else { document.getElementById('ruleInput').value = ''; showOnly('lawView'); }
     }
 
-    function send(type, data, happy) {
-      socket.emit('submit_creation', { code: roomCode, type, data, happy });
+    function send(type, data, extra) {
+      socket.emit('submit_creation', { code: roomCode, type, data, ...extra });
       queue.shift();
       nextTask();
     }
@@ -173,7 +175,7 @@
     socket.on('game_finished', () => { queue = []; wait('over'); });
     socket.on('host_gone', () => { joined = false; queue = []; wait('hostGone'); });
 
-    function submitArt() { const a = Studio.art(); send('art', a.data, a.happy); }
+    function submitArt() { const a = Studio.art(); send('art', a.data, { happy: a.happy, cut: a.cut }); }
     function stopRecording() {
       if (mediaRecorder && mediaRecorder.state === 'recording') { mediaRecorder.onstop = null; mediaRecorder.stop(); mediaRecorder.stream.getTracks().forEach(x => x.stop()); }
     }

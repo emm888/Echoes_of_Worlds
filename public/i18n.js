@@ -42,9 +42,9 @@ let lang = [params.get('lang'), store(), (navigator.language || '').slice(0,2).r
 const t = k => TEXT[lang][k];
 const tr = o => o ? o[lang] : '';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-Object.assign(TEXT.en, { story:'What happened:', goal:'Your task: help! Together, invent something that solves this problem.', back:'A creature from the last act is back!', its:'Its rule was:', now:'What changed:', optional:'You can use it in your solution, but you do not have to.' });
-Object.assign(TEXT.he, { story:'מה קרה:', goal:'המשימה שלכם: לעזור! המציאו יחד משהו שיפתור את הבעיה.', back:'יצור מהמערכה הקודמת חזר!', its:'החוק שלו היה:', now:'מה השתנה:', optional:'אפשר להשתמש בו בפתרון, אבל לא חייבים.' });
-Object.assign(TEXT.ru, { story:'Что случилось:', goal:'Ваша задача: помочь! Придумайте вместе то, что решит эту проблему.', back:'Вернулось существо из прошлого акта!', its:'Его правило было:', now:'Что изменилось:', optional:'Его можно использовать в решении, но не обязательно.' });
+Object.assign(TEXT.en, { story:'What happened:', goal:'Your task: help! Together, invent something that solves this problem.', back:'A creature from the last act is back!', its:'Its rule was:', now:'What changed:', optional:'The artist can put it on the new picture and use it in the solution. This is optional.' });
+Object.assign(TEXT.he, { story:'מה קרה:', goal:'המשימה שלכם: לעזור! המציאו יחד משהו שיפתור את הבעיה.', back:'יצור מהמערכה הקודמת חזר!', its:'החוק שלו היה:', now:'מה השתנה:', optional:'הצייר יכול להוסיף אותו לציור החדש ולהשתמש בו בפתרון. לא חייבים.' });
+Object.assign(TEXT.ru, { story:'Что случилось:', goal:'Ваша задача: помочь! Придумайте вместе то, что решит эту проблему.', back:'Вернулось существо из прошлого акта!', its:'Его правило было:', now:'Что изменилось:', optional:'Художник может поставить его на новую картинку и использовать в решении. Это по желанию.' });
 const taskHTML = (prompt, legacy) => `<p class="ln"><b>${t('story')}</b> ${esc(tr(prompt))}</p><p class="ln"><b>${t('goal')}</b></p>` + (legacy ? `<div class="legacy">
   <p class="ln"><b>🔁 ${t('back')}</b></p>${legacy.art ? `<img src="${legacy.art}" alt="" />` : ''}
   ${legacy.rule ? `<p class="ln">${t('its')} <bdi>«${esc(legacy.rule)}»</bdi></p>` : ''}
