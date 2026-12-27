@@ -46,9 +46,9 @@ Object.assign(TEXT.en, { story:'What happened:', goal:'Your task: help! Together
 Object.assign(TEXT.he, { story:'מה קרה:', goal:'המשימה שלכם: לעזור! המציאו יחד משהו שיפתור את הבעיה.', back:'יצור מהמערכה הקודמת חזר!', its:'החוק שלו היה:', now:'מה השתנה:', optional:'הצייר יכול להוסיף אותו לציור החדש ולהשתמש בו בפתרון. לא חייבים.' });
 Object.assign(TEXT.ru, { story:'Что случилось:', goal:'Ваша задача: помочь! Придумайте вместе то, что решит эту проблему.', back:'Вернулось существо из прошлого акта!', its:'Его правило было:', now:'Что изменилось:', optional:'Художник может поставить его на новую картинку и использовать в решении. Это по желанию.' });
 const taskHTML = (prompt, legacy) => `<p class="ln"><b>${t('story')}</b> ${esc(tr(prompt))}</p><p class="ln"><b>${t('goal')}</b></p>` + (legacy ? `<div class="legacy">
-  <p class="ln"><b>🔁 ${t('back')}</b></p>${legacy.art ? `<img src="${legacy.art}" alt="" />` : ''}
+  <p class="ln"><b>🔁 ${t('back')} ${esc(legacy.name)}</b></p>${legacy.art ? `<img src="${legacy.art}" alt="" />` : ''}
   ${legacy.rule ? `<p class="ln">${t('its')} <bdi>«${esc(legacy.rule)}»</bdi></p>` : ''}
-  <p class="ln">${t('now')} ${esc(tr(legacy.change))}</p><p class="ln"><small>${t('optional')}</small></p></div>` : '');
+  <p class="ln">${t('now')} ${esc(legacy.change.n !== undefined ? t('twists')[legacy.change.n] : tr(legacy.change))}</p><p class="ln"><small>${t('optional')}</small></p></div>` : '');
 document.head.insertAdjacentHTML('beforeend', '<style>.legacy{background:#eef3fb;border-radius:10px;padding:6px 12px;margin:8px auto;max-width:420px}.legacy img{width:120px;height:120px;object-fit:contain;background:#fff;border-radius:8px}.ln{margin:6px 0}</style>');
 function applyLang(){
   document.documentElement.lang = lang;

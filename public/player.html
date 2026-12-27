@@ -54,6 +54,8 @@
     <div class="row" id="randomRow"></div>
     <div class="row" id="drawTools"></div>
     <div class="row" id="editRow"></div>
+    <input id="creatureName" data-ph="namePh" dir="auto" maxlength="30">
+    <input id="becauseInput" data-ph="becausePh" dir="auto" maxlength="100">
     <button onclick="submitArt()" data-t="sendArt"></button>
   </div>
 
@@ -106,6 +108,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/i18n.js"></script>
+  <script src="/comic.js"></script>
   <script src="/help.js"></script>
   <script src="/parts.js"></script>
   <script>
@@ -152,7 +155,7 @@
       if (!queue.length) return wait('sent');
       const role = queue[0].role;
       render();
-      if (role === 'artist') { Studio.reset(); showOnly('artistView'); }
+      if (role === 'artist') { Studio.reset(); document.getElementById('creatureName').value = document.getElementById('becauseInput').value = ''; showOnly('artistView'); }
       else if (role === 'sound') {
         rawAudioBuffer = processedAudioBase64 = null;
         Studio.resetSound();
@@ -175,7 +178,8 @@
     socket.on('game_finished', () => { queue = []; wait('over'); });
     socket.on('host_gone', () => { joined = false; queue = []; wait('hostGone'); });
 
-    function submitArt() { const a = Studio.art(); send('art', a.data, { happy: a.happy, cut: a.cut }); }
+    const $v = id => document.getElementById(id).value;
+    function submitArt() { const a = Studio.art(); send('art', a.data, { happy: a.happy, cut: a.cut, name: $v('creatureName'), because: $v('becauseInput') }); }
     function stopRecording() {
       if (mediaRecorder && mediaRecorder.state === 'recording') { mediaRecorder.onstop = null; mediaRecorder.stop(); mediaRecorder.stream.getTracks().forEach(x => x.stop()); }
     }

@@ -20,9 +20,10 @@
     .comic-panel { border: 3px solid #2c2a29; border-radius: 12px; padding: 14px; width: 250px; background: #fffdf9; text-align: left; box-shadow: 4px 4px 0px #2c2a29; }
     .comic-panel h4 { margin: 0 0 8px 0; color: #d9534f; font-size: 14px; text-transform: uppercase; }
     .comic-panel p.prompt { font-size: 12px; color: #555; font-style: italic; margin-bottom: 10px; }
-    .comic-panel img { width: 100%; height: 180px; object-fit: contain; border: 1px solid #ddd; background: white; border-radius: 6px; }
+    .comic-panel img { width: 100%; }
     .comic-panel .speech-bubble { background: #fff3cd; border: 1px solid #2c2a29; border-radius: 10px; padding: 8px; margin-top: 8px; font-size: 13px; font-weight: bold; }
-    .comic-panel { text-align: start !important; }
+    .comic-panel { margin: 0; transition: transform .5s; }
+    .comic-panel.zoom { transform: scale(1.35); z-index: 2; position: relative; }
     #soloFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #faf8f5; visibility: hidden; }
     .hybrid-card { overflow-wrap: anywhere; }
     .hybrid-card img, .hybrid-card audio { max-width: 100%; }
@@ -71,6 +72,8 @@
   <div id="albumView" class="box" style="display:none;">
     <h2 data-t="album"></h2>
     <p id="albumMeta" style="color:#555;"></p>
+    <input id="comicTitle" dir="auto" maxlength="60" onchange="render()" style="font-size:18px;padding:8px;text-align:center">
+    <button id="playBtn" class="finish" onclick="playComic()" data-t="play"></button>
     <div id="comicContainer" class="comic-grid"></div>
     <div style="margin-top:24px;">
       <button class="download" onclick="downloadComicPNG()" data-t="png"></button>
@@ -83,6 +86,8 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/i18n.js"></script>
+  <script src="/scenes.js"></script>
+  <script src="/comic.js"></script>
   <script src="/help.js"></script>
   <script src="/parts.js"></script>
   <script>
@@ -164,7 +169,7 @@
       const alive = !!(vote && vote.votes >= vote.needed);
       $('hybridsContainer').innerHTML = (hybrids || []).map((h, i) => `
         <div class="hybrid-card">
-          <h3>${t('entity')} #${i + 1}</h3>
+          <h3><bdi>${esc(h.art.name || t('entity') + ' #' + (i + 1))}</bdi></h3>${h.art.because ? `<p>${t('because')} <bdi>${esc(h.art.because)}</bdi></p>` : ''}
           ${h.art.data ? `<img class="art-img${alive ? ' alive' : ''}" src="${alive && h.art.happy || h.art.data}" />` : `<p>${t('noArt')}</p>`}
           <p><small>${t('artist')}: ${name(h.art.author, 'nobody')}</small></p>
           ${h.audio.data ? `<audio controls src="${h.audio.data}"></audio>` : `<p>${t('noSound')}</p>`}
@@ -175,111 +180,11 @@
       const won = vote && vote.votes >= vote.needed;
       $('voteStatus').style.display = $('roundControls').style.display = hybrids ? 'block' : 'none';
       $('soloVote').style.display = solo && hybrids && !won ? 'inline-block' : 'none';
-      $('voteStatus').textContent = won ? t('alive') : vote ? `${t('votes')}: ${vote.votes} (${t('need')} ${vote.needed})` : t(solo ? 'voteSolo' : 'voteNow');
+      $('voteStatus').textContent = won ? outcome(hybrids[0], vote.twist) : vote ? `${t('votes')}: ${vote.votes} (${t('need')} ${vote.needed})` : t(solo ? 'voteSolo' : 'voteNow');
 
       if (!albumDataCache) return;
       $('albumMeta').textContent = `${t('mode')} ${tr(albumDataCache.modeTitle)} | ${t('creators')}: ${albumDataCache.players.join(', ')}`;
-      $('comicContainer').innerHTML = albumDataCache.history.map(item => {
-        const h = item.hybrids[0];
-        return `<div class="comic-panel">
-          <h4>${t('frame')} ${item.act}</h4>
-          <p class="prompt">${esc(tr(item.prompt))}</p>
-          ${h.art.data ? `<img src="${item.alive && h.art.happy || h.art.data}" />` : `<div style="height:180px;display:flex;align-items:center;justify-content:center;background:#eee;">${t('noArt')}</div>`}
-          <div class="speech-bubble" dir="auto">${ruleText(h.rule)}</div>
-          ${h.audio.data ? `<audio controls src="${h.audio.data}" style="width:100%;margin-top:8px;height:32px;"></audio>` : ''}
-          <p style="font-size:11px;color:#777;margin-top:6px;">${t('authors')}: ${name(h.art.author, 'nobody')}, ${name(h.audio.author, 'nobody')}, ${name(h.rule.author, 'fate')}</p>
-        </div>`;
-      }).join('');
-    }
-
-    // Генерация единого PNG-изображения комикса на Canvas
-    async function downloadComicPNG() {
-      if (!albumDataCache || !albumDataCache.history.length) return;
-      const panels = albumDataCache.history;
-      const panelW = 340, panelH = 440, gap = 24, headerH = 90;
-      const canvas = document.createElement('canvas');
-      const rtl = lang === 'he';
-      canvas.width = panels.length * (panelW + gap) + gap;
-      canvas.height = headerH + panelH + gap * 2;
-      const ctx = canvas.getContext('2d');
-      ctx.direction = rtl ? 'rtl' : 'ltr';
-      ctx.textAlign = rtl ? 'right' : 'left';
-      const at = (left, width, pad) => rtl ? left + width - pad : left + pad;
-
-      ctx.fillStyle = '#f4f1ea';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.fillStyle = '#1e3f56';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.fillText(`✨ ${t('title')}`, at(0, canvas.width, gap), 45);
-      ctx.fillStyle = '#555';
-      ctx.font = '16px sans-serif';
-      ctx.fillText(`${t('creators')}: ${albumDataCache.players.join(', ')}`, at(0, canvas.width, gap), 72);
-
-      for (let i = 0; i < panels.length; i++) {
-        const item = panels[i];
-        const h = item.hybrids[0];
-        const x = gap + (rtl ? panels.length - 1 - i : i) * (panelW + gap);
-        const y = headerH;
-
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#2c2a29';
-        ctx.lineWidth = 3;
-        ctx.fillRect(x, y, panelW, panelH);
-        ctx.strokeRect(x, y, panelW, panelH);
-
-        ctx.fillStyle = '#d9534f';
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillText(`${t('frame')} ${item.act}`, at(x, panelW, 16), y + 28);
-
-        ctx.fillStyle = '#555';
-        ctx.font = 'italic 13px sans-serif';
-        wrapText(ctx, tr(item.prompt), at(x, panelW, 16), y + 50, panelW - 32, 17, 3);
-
-        if (h.art.data) {
-          const img = await loadImage(item.alive && h.art.happy || h.art.data);
-          ctx.drawImage(img, x + 30, y + 110, 280, 210);
-        }
-
-        ctx.fillStyle = '#fff3cd';
-        ctx.fillRect(x + 16, y + 335, panelW - 32, 65);
-        ctx.strokeRect(x + 16, y + 335, panelW - 32, 65);
-
-        ctx.fillStyle = '#2c2a29';
-        ctx.font = 'bold 14px sans-serif';
-        wrapText(ctx, h.rule.data ?? t('honest'), at(x, panelW, 24), y + 356, panelW - 48, 18, 3);
-      }
-
-      const link = document.createElement('a');
-      link.download = 'Echoes_of_Worlds_Comic.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    }
-
-    function loadImage(src) {
-      return new Promise(res => {
-        const img = new Image();
-        img.onload = () => res(img);
-        img.src = src;
-      });
-    }
-
-    function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
-      const words = text.split(' ');
-      let line = '', lineCount = 0;
-      for (let n = 0; n < words.length; n++) {
-        const testLine = line + words[n] + ' ';
-        if (ctx.measureText(testLine).width > maxWidth && n > 0) {
-          ctx.fillText(line, x, y);
-          line = words[n] + ' ';
-          y += lineHeight;
-          lineCount++;
-          if (lineCount >= maxLines) break;
-        } else {
-          line = testLine;
-        }
-      }
-      if (lineCount < maxLines) ctx.fillText(line, x, y);
+      drawComic(albumDataCache);
     }
 
     // Скачивание автономного HTML-альбома с сохранением всех аудиозаписей
@@ -291,7 +196,7 @@
         .grid{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin-top:20px;}
         .comic-panel{border:3px solid #2c2a29;border-radius:12px;padding:16px;width:280px;background:#fffdf9;text-align:start;box-shadow:4px 4px 0 #2c2a29;}
         .comic-panel h4{color:#d9534f;margin:0 0 8px 0;}
-        .comic-panel img{width:100%;height:200px;object-fit:contain;border:1px solid #ddd;background:#fff;}
+        .comic-panel{margin:0}.comic-panel img{width:100%}
         .speech-bubble{background:#fff3cd;border:1px solid #2c2a29;border-radius:8px;padding:8px;margin-top:8px;font-weight:bold;}
         .hybrid-card { overflow-wrap: anywhere; }
     .hybrid-card img, .hybrid-card audio { max-width: 100%; }
