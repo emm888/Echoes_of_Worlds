@@ -90,7 +90,7 @@ io.on('connection', (socket) => {
     let legacy = null;
     const last = room.history.at(-1)?.hybrids[0];
     if (last && (last.art.data || last.rule.data)) {
-      legacy = { art: last.art.data, rule: last.rule.data, change: pick(content.legacyMutations) };
+      legacy = { art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: pick(content.legacyMutations) };
     }
     room.currentLegacy = legacy;
     room.currentPrompt = prompt;
@@ -115,7 +115,7 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total });
   });
 
-  socket.on('submit_creation', ({ code, type, data, happy } = {}) => {
+  socket.on('submit_creation', ({ code, type, data, happy, cut } = {}) => {
     const room = rooms.get(code);
     const role = { art: 'artist', audio: 'sound', rule: 'lawmaker' }[type];
     if (!room || room.phase !== 'creating' || !role) return;
@@ -124,7 +124,7 @@ io.on('connection', (socket) => {
     let clean = null;
     if (type === 'rule') clean = String(data || '').slice(0, 100);
     else if (isMedia(data)) clean = data;
-    room.submissions[type].push({ data: clean, author, happy: type === 'art' && isMedia(happy) ? happy : null });
+    room.submissions[type].push({ data: clean, author, happy: type === 'art' && isMedia(happy) ? happy : null, cut: type === 'art' && isMedia(cut) ? cut : null });
     progress(room);
     if (room.pending.size === 0) reveal(code, room);
   });
