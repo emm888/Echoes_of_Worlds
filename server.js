@@ -90,8 +90,9 @@ io.on('connection', (socket) => {
     let legacy = null;
     const last = room.history.at(-1)?.hybrids[0];
     if (last && (last.art.data || last.rule.data)) {
-      legacy = { art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: pick(content.legacyMutations) };
+      legacy = { name: last.art.name, art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: room.history.at(-1).twist ?? null, mutation: pick(content.legacyMutations) };
     }
+    if (legacy) legacy.change = legacy.change === null ? legacy.mutation : { n: legacy.change };
     room.currentLegacy = legacy;
     room.currentPrompt = prompt;
 
@@ -115,7 +116,7 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total });
   });
 
-  socket.on('submit_creation', ({ code, type, data, happy, cut } = {}) => {
+  socket.on('submit_creation', ({ code, type, data, happy, cut, name, because } = {}) => {
     const room = rooms.get(code);
     const role = { art: 'artist', audio: 'sound', rule: 'lawmaker' }[type];
     if (!room || room.phase !== 'creating' || !role) return;
@@ -124,7 +125,8 @@ io.on('connection', (socket) => {
     let clean = null;
     if (type === 'rule') clean = String(data || '').slice(0, 100);
     else if (isMedia(data)) clean = data;
-    room.submissions[type].push({ data: clean, author, happy: type === 'art' && isMedia(happy) ? happy : null, cut: type === 'art' && isMedia(cut) ? cut : null });
+    const short = (s, n) => String(s || '').trim().slice(0, n);
+    room.submissions[type].push({ name: short(name, 30), because: short(because, 100), data: clean, author, happy: type === 'art' && isMedia(happy) ? happy : null, cut: type === 'art' && isMedia(cut) ? cut : null });
     progress(room);
     if (room.pending.size === 0) reveal(code, room);
   });
@@ -135,8 +137,11 @@ io.on('connection', (socket) => {
     room.voters.add(socket.id);
     const needed = Math.ceil(room.players.length / 2);
     const act = room.history.at(-1);
-    if (act && room.voters.size >= needed) act.alive = true;
-    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed });
+    if (act && room.voters.size >= needed) {
+      if (!act.alive && Math.random() < .5) act.twist = Math.floor(Math.random() * 4);
+      act.alive = true;
+    }
+    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed, twist: act?.twist });
   });
 
   socket.on('finish_game', (code) => {
