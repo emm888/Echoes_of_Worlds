@@ -61,14 +61,14 @@
     <div id="promptText" style="font-size:20px;"></div>
     <p id="progressText"></p>
     <div id="hybridsContainer"></div>
-    <div id="challenge" style="display:none">
-      <h3><span data-t="hard"></span> <span id="clock"></span></h3>
-      <p id="obstacle" style="font-size:22px"></p>
-      <input id="answer" dir="auto" maxlength="120" data-ph="answerPh" style="font-size:17px;padding:10px;width:80%">
-      <button onclick="endChallenge()" data-t="done"></button>
-    </div>
+    <h2 id="timer" style="display:none; margin:4px;"></h2>
+    <h2 id="butShow" style="display:none; color:#8a4fd8;"></h2>
+    <input id="answer" dir="auto" maxlength="120" data-ph="answerPh" oninput="sendAnswer()" style="display:none;font-size:17px;padding:10px;width:80%">
     <h3 id="voteStatus" style="display:none;"></h3>
-    <button id="soloVote" class="download" style="display:none;" onclick="soloBelieve()" data-t="believe"></button>
+    <div id="soloVote" style="display:none;">
+      <button class="download" onclick="soloVoteSend(true)" data-t="yes"></button>
+      <button style="background:#d9534f" onclick="soloVoteSend(false)" data-t="no"></button>
+    </div>
     <div id="roundControls" style="display:none; margin-top:16px;">
       <button onclick="startRound()" data-t="next"></button>
       <button class="finish" onclick="finishGame()" data-t="finish"></button>
@@ -90,7 +90,7 @@
     </div>
   </div>
 
-  <p style="font-size:11px;color:#999">v2.7.2</p>
+  <p style="font-size:11px;color:#999">v2.8</p>
 
   <iframe id="soloFrame" allow="microphone" title="player"></iframe>
 
@@ -105,7 +105,7 @@
     const socket = io();
     const solo = params.get('solo') === '1';
     const $ = id => document.getElementById(id);
-    let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null;
+    let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null, step = null, voted = null, clock = null, friend = '';
 
     socket.emit('create_room');
     // после обрыва связи или перезапуска сервера комнаты больше нет: говорим об этом, а не молчим
@@ -127,7 +127,22 @@
       socket.emit('start_round', currentCode, true);
     }
 
-    socket.on('round_started', ({ actNumber, prompt, legacy, total }) => {
+    function countdown(seconds) {
+      clearInterval(clock);
+      $('timer').style.display = 'none';
+      if (!seconds) return;
+      const end = Date.now() + seconds * 1000;
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        $('timer').textContent = `${t('timeLeft')} ${left}`;
+        $('timer').style.display = left ? 'block' : 'none';
+        if (!left) clearInterval(clock);
+      };
+      clock = setInterval(tick, 250); tick();
+    }
+
+    socket.on('round_started', ({ actNumber, prompt, legacy, total, seconds }) => {
+      step = voted = null; $('answer').value = ''; countdown(seconds);
       stopSpeech();
       friend = ''; round = { actNumber, prompt, legacy, count: 0, total }; hybrids = vote = null;
       document.body.classList.remove('vivid');
@@ -138,17 +153,8 @@
     });
 
     socket.on('submission_progress', ({ count, total }) => { Object.assign(round, { count, total }); render(); });
-    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden';
-      challenge = { n: Math.floor(Math.random() * 6), left: 30 }; $('answer').value = '';
-      challenge.timer = setInterval(() => { if (--challenge.left <= 0) endChallenge(); else $('clock').textContent = challenge.left; }, 1000);
-      $('clock').textContent = 30; render(); });
-    let challenge = null, friend = '';
-    function endChallenge() {
-      if (!challenge) return;
-      clearInterval(challenge.timer);
-      socket.emit('challenge_done', { code: currentCode, answer: $('answer').value, n: challenge.n });
-      challenge = null; render();
-    }
+    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden'; render(); });
+    const sendAnswer = () => socket.emit('set_answer', { code: currentCode, text: $('answer').value });
     function callFriend(i) { const f = zooList()[i]; friend = f.name; socket.emit('set_friend', { code: currentCode, friend: f }); render(); }
     document.addEventListener('play', e => { if (hybrids && e.target.closest?.('#hybridsContainer')) talk(e.target, hybrids[0].art); }, true);
     // существо оживает: звучит его мелодия (или веселый сигнал, если звука нет)
@@ -159,15 +165,15 @@
       try { const c = new (window.AudioContext || window.webkitAudioContext)(); [2, 0, 4, 2].forEach((n, k) => note(c, n, 0, c.currentTime + .05 + k * .22)); } catch (e) {}
     }
 
-    socket.on('vote_updated', (v) => {
-      const already = vote && vote.votes >= vote.needed;
-      vote = v;
-      if (!already && v.votes >= v.needed) celebrate();
-      if (v.votes >= v.needed) document.body.classList.add('vivid');
+    socket.on('stage', data => { step = data; countdown(data.seconds); render(); });
+    socket.on('vote_updated', v => { voted = v; render(); });
+    socket.on('verdict', v => {
+      vote = v; step = null; countdown(0);
+      if (v.alive) { celebrate(); document.body.classList.add('vivid'); }
       render();
     });
 
-    function soloBelieve() { $('soloFrame').contentWindow.sendVote(); }
+    function soloVoteSend(yes) { $('soloFrame').contentWindow.sendVote(yes); }
     function finishGame() { socket.emit('finish_game', currentCode); }
 
     socket.on('show_album', (data) => {
@@ -194,7 +200,7 @@
         $('promptText').innerHTML = taskHTML(round.prompt, round.legacy);
         $('progressText').textContent = hybrids ? t('revealed') : `${t('creating')} ${t('ready')}: ${round.count} ${t('of')} ${round.total}`;
       }
-      const alive = !!(vote && vote.votes >= vote.needed);
+      const alive = !!(vote && vote.alive);
       $('hybridsContainer').innerHTML = (hybrids || []).map((h, i) => `
         <div class="hybrid-card">
           <h3><bdi>${esc(h.art.name || t('entity') + ' #' + (i + 1))}</bdi></h3>${h.art.because ? `<p>${t('because')} <bdi>${esc(h.art.because)}</bdi></p>` : ''}
@@ -205,15 +211,22 @@
           <p style="font-size:20px;"><b>${t('rule')}:</b> <bdi>${ruleText(h.rule)}</bdi></p>
           <p><small>${t('ruleBy')}: ${name(h.rule.author, 'fate')}</small></p>
         </div>`).join('');
-      const won = vote && vote.votes >= vote.needed;
-      $('voteStatus').style.display = $('roundControls').style.display = hybrids ? 'block' : 'none';
-      $('soloVote').style.display = solo && hybrids && !won ? 'inline-block' : 'none';
-      $('voteStatus').textContent = won ? outcome(hybrids[0], vote.twist) : vote ? `${t('votes')}: ${vote.votes} (${t('need')} ${vote.needed})` : t(solo ? 'voteSolo' : 'voteNow');
+      const phase = step && step.phase;
+      if (step) round.but = step.but;
+      $('butShow').textContent = hybrids && round && phase !== 'but' ? butText(round.but) : '';
+      $('butShow').style.display = $('butShow').textContent ? 'block' : 'none';
+      $('answer').style.display = phase === 'defend' || phase === 'judge' ? 'inline-block' : 'none';
+      $('voteStatus').style.display = hybrids ? 'block' : 'none';
+      $('roundControls').style.display = hybrids && vote ? 'block' : 'none';
+      $('soloVote').style.display = solo && phase === 'judge' ? 'block' : 'none';
+      $('voteStatus').textContent = vote
+        ? (vote.alive ? outcome(hybrids[0], vote.twist) : t('failed')) + (solo ? '' : ` 👍 ${vote.yes} · 👎 ${vote.no}`) + (vote.coin && !solo ? ` ${t('coin')}` : '')
+        : phase === 'but' ? `${t('skeptic')}: ${step.skeptic?.name ?? ''} ${t('thinking')}`
+        : phase === 'defend' ? t('defend')
+        : phase === 'judge' ? t('ask') + (voted && !solo ? ` ${t('votedN')}: ${voted.voted} ${t('of')} ${voted.total}` : '') : '';
 
-      $('challenge').style.display = challenge ? 'block' : 'none';
-      if (challenge) { $('obstacle').textContent = t('ob')[challenge.n]; $('voteStatus').style.display = $('roundControls').style.display = $('soloVote').style.display = 'none'; }
       const list = zooList();
-      $('zoo').style.display = list.length && !albumDataCache && (!round || (hybrids && !challenge)) ? 'block' : 'none';
+      $('zoo').style.display = list.length && !albumDataCache && (!round || (hybrids && vote)) ? 'block' : 'none';
       $('zoo').innerHTML = `<p>${t('zoo')}</p>` + list.map((z, i) => `<button onclick="callFriend(${i})"><img src="${esc(z.art)}" alt="" style="width:80px;display:block"><bdi>${esc(z.name)}</bdi></button>`).join('') + (friend ? `<p><bdi>${esc(friend)}</bdi> ${t('coming')}</p>` : '');
 
       if (!albumDataCache) return;

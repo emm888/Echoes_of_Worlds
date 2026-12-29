@@ -187,10 +187,15 @@
     reset(){ ix.clearRect(0, 0, W, H); parts = empty(); mode = 'build'; cat = 'body'; tool = 'pen'; color = COLORS[0]; size = 6; inked = false; guest = guestImg = drag = null; hist = []; pos = -1; pid = null; paint(); push(); },
     resetSound(){ seq = []; soundUI(); },
     refresh(){ ui(); },
+    async melodyData(){
+      if (!seq.length) return null;
+      const blob = await render();
+      return new Promise(done => { const r = new FileReader(); r.onloadend = () => done(r.result); r.readAsDataURL(blob); });
+    },
     art(){
       const cut = cutout(); compose(view, false); const data = pad.toDataURL('image/webp', .7); let happy = null;
       if (hasParts()) { compose(view, true); happy = pad.toDataURL('image/webp', .7); paint(); }
-      return { data, happy, cut };
+      return { data: hasParts() || inked || guest ? data : null, happy, cut };
     }
   };
   parts = empty(); push();

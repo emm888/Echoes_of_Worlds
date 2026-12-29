@@ -47,10 +47,11 @@ async function framePage(item){
   c.beginPath(); c.moveTo(370,150); c.lineTo(400,195); c.lineTo(430,150); c.fill(); c.stroke();
   lines(c, rule, 65, 28, '#2c2a29', 680); c.restore();
   let y = 825;
-  if (h.art.name) y = lines(c, h.art.name, y, 34, '#b23a48');
-  if (item.answer) y = lines(c, `${t('ob')[item.obstacle]} ${item.answer}`, y, 22, '#2b5876');
-  if (h.art.because) y = lines(c, `${t('because')} ${h.art.because}`, y, 24);
-  if (item.alive) lines(c, outcome(h, item.twist), y, 24, '#1f7a44');
+  if (h.art.name) y = lines(c, h.art.name, y, 30, '#b23a48');
+  if (item.but) y = lines(c, butText(item.but), y, 20, '#8a4fd8');
+  if (item.answer) y = lines(c, `${t('solved')}: ${item.answer}`, y, 20, '#2b5876');
+  if (h.art.because) y = lines(c, `${t('because')} ${h.art.because}`, y, 21);
+  lines(c, item.alive ? outcome(h, item.twist) : t('failed'), y, 20, item.alive ? '#1f7a44' : '#b23a48');
   lines(c, `${t('authors')}: ${[h.art, h.audio, h.rule].map(a => a.author).filter(Boolean).join(', ')}`, 1060, 18, '#777');
   return k;
 }
@@ -74,7 +75,7 @@ async function drawComic(data){
   };
   const pages = [{ k: await page(false), say: input.value }];
   for (const item of data.history) { const h = item.hybrids[0];
-    pages.push({ k: await framePage(item), audio: h.audio.data, say: [tr(item.prompt), h.art.name, h.rule.data ?? t('honest'), item.answer && `${t('ob')[item.obstacle]} ${item.answer}`, h.art.because && `${t('because')} ${h.art.because}`, item.alive && outcome(h, item.twist)].filter(Boolean).join('. ') }); }
+    pages.push({ k: await framePage(item), audio: h.audio.data, say: [tr(item.prompt), h.art.name, h.rule.data ?? t('honest'), butText(item.but), item.answer && `${t('solved')}: ${item.answer}`, h.art.because && `${t('because')} ${h.art.because}`, item.alive ? outcome(h, item.twist) : t('failed')].filter(Boolean).join('. ') }); }
   if (last) pages.push(await awardsPage(data), { k: await page(true), say: t('end') });
   if (run !== drawComic.run) return;
   drawComic.pages = pages;

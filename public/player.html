@@ -24,6 +24,7 @@
 </head>
 <body>
   <select id="langSelect" onchange="setLang(this.value)" aria-label="Language"><option value="en">English</option><option value="he">עברית</option><option value="ru">Русский</option></select>
+  <h2 id="timer" style="display:none; margin:4px;"></h2>
   <div id="loginView">
     <h2>✨ <span data-t="title"></span></h2>
     <input id="codeInput" data-ph="code" maxlength="4" type="tel">
@@ -100,10 +101,19 @@
     <button onclick="submitRule()" data-t="sendRule"></button>
   </div>
 
-  <!-- Голосование -->
+  <!-- Скептик, защита и голосование -->
   <div id="voteView" style="display:none;">
-    <h3 data-t="discuss"></h3>
-    <button id="believeBtn" class="believe" onclick="sendVote()" data-t="believe"></button>
+    <h3 id="stageTitle"></h3>
+    <p id="butShow" style="font-size:20px; font-weight:bold;"></p>
+    <div id="butForm">
+      <input id="butInput" data-ph="butPh" dir="auto" maxlength="100">
+      <button class="spark" onclick="butIdea()" data-t="idea"></button>
+      <button onclick="sendBut()" data-t="sendBut"></button>
+    </div>
+    <div id="voteButtons">
+      <button class="believe" onclick="sendVote(true)" data-t="yes"></button>
+      <button class="believe" style="background:#d9534f" onclick="sendVote(false)" data-t="no"></button>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -139,7 +149,52 @@
 
     function wait(key) { status = key; render(); showOnly('waitView'); }
 
+    let clock = null, stageData = null;
+    function countdown(seconds, onEnd) {
+      clearInterval(clock);
+      const el = document.getElementById('timer');
+      el.style.display = 'none';
+      if (!seconds) return;
+      const end = Date.now() + seconds * 1000;
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        el.textContent = `${t('timeLeft')} ${left}`; el.style.display = 'block';
+        el.style.color = left <= 5 ? '#d9534f' : '';
+        if (!left) { clearInterval(clock); el.style.display = 'none'; if (onEnd) onEnd(); }
+      };
+      clock = setInterval(tick, 250); tick();
+    }
+
+    // время вышло: отправляем то, что уже есть
+    async function timeUp() {
+      const turn = queue[0];
+      if (!turn) return;
+      if (turn.role === 'artist') return submitArt();
+      if (turn.role === 'lawmaker') return submitRule();
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        await new Promise(done => setTimeout(done, 800));
+      }
+      const data = processedAudioBase64 || await Studio.melodyData();
+      if (queue[0] === turn) send('audio', data);
+    }
+
+    function renderStage() {
+      if (!stageData) return;
+      const { phase, skeptic, but } = stageData;
+      const mine = skeptic && skeptic.id === socket.id;
+      const who = skeptic ? `${t('skeptic')}: ${skeptic.name}` : t('skeptic');
+      document.getElementById('stageTitle').textContent =
+        phase === 'but' ? (mine ? t('youSkeptic') : `${who} ${t('thinking')}`) : phase === 'defend' ? t('defend') : t('ask');
+      document.getElementById('butShow').textContent = phase === 'but' ? '' : butText(but);
+      document.getElementById('butForm').style.display = phase === 'but' && mine ? 'block' : 'none';
+      document.getElementById('voteButtons').style.display = phase === 'judge' ? 'block' : 'none';
+    }
+    function butIdea() { const list = t('buts'); document.getElementById('butInput').value = list[Math.floor(Math.random() * list.length)]; }
+    function sendBut() { socket.emit('submit_but', { code: roomCode, text: document.getElementById('butInput').value }); }
+
     function render() {
+      renderStage();
       document.getElementById('statusTitle').textContent = t(status);
       if (window.Studio) Studio.refresh();
       if (!queue.length) return;
@@ -151,10 +206,12 @@
 
     function nextTask() {
       stopSpeech();
+      countdown(0);
       document.querySelectorAll('.hint-box').forEach(el => el.style.display = 'none');
       if (!queue.length) return wait('sent');
       const role = queue[0].role;
       render();
+      countdown(queue[0].seconds, timeUp);
       if (role === 'artist') { Studio.reset(); document.getElementById('creatureName').value = document.getElementById('becauseInput').value = ''; showOnly('artistView'); }
       else if (role === 'sound') {
         rawAudioBuffer = processedAudioBase64 = null;
@@ -174,9 +231,9 @@
     socket.on('error_msg', key => alert(t(key)));
     socket.on('joined_success', () => { joined = true; wait('waitRound'); });
     socket.on('connect', () => { if (joined) socket.emit('join_room', { code: roomCode, name: playerName }); });
-    socket.on('your_turn', (turn) => { queue = turn.tasks; prompt = turn.prompt; legacy = turn.legacy; nextTask(); });
-    socket.on('game_finished', () => { queue = []; wait('over'); });
-    socket.on('host_gone', () => { joined = false; queue = []; wait('hostGone'); });
+    socket.on('your_turn', (turn) => { stageData = null; queue = turn.tasks; prompt = turn.prompt; legacy = turn.legacy; nextTask(); });
+    socket.on('game_finished', () => { countdown(0); stageData = null; queue = []; wait('over'); });
+    socket.on('host_gone', () => { countdown(0); stageData = null; joined = false; queue = []; wait('hostGone'); });
 
     const $v = id => document.getElementById(id).value;
     function submitArt() { const a = Studio.art(); send('art', a.data, { happy: a.happy, cut: a.cut, name: $v('creatureName'), because: $v('becauseInput') }); }
@@ -321,14 +378,18 @@
 
     function submitRule() { send('rule', document.getElementById('ruleInput').value.trim() || t('defRule')); }
 
-    socket.on('start_voting', () => {
-      document.getElementById('believeBtn').disabled = false;
+    socket.on('stage', data => {
+      if (!joined) return;
+      stopRecording(); queue = []; stageData = data;
+      if (data.phase === 'but') document.getElementById('butInput').value = '';
+      renderStage();
+      countdown(data.seconds);
       showOnly('voteView');
     });
+    socket.on('verdict', () => { countdown(0); stageData = null; wait('watch'); });
 
-    function sendVote() {
-      socket.emit('vote_believe', roomCode);
-      document.getElementById('believeBtn').disabled = true;
+    function sendVote(yes) {
+      socket.emit('vote', { code: roomCode, yes });
       wait('voted');
     }
 
