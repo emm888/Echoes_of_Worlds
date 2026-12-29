@@ -50,7 +50,9 @@ io.on('connection', (socket) => {
     stopTimer(room);
     room.phase = phase;
     if (onTimeout) room.timer = setTimeout(onTimeout, seconds * 1000);
-    io.to(code).emit('stage', { phase, seconds, skeptic: room.skeptic, but: room.history.at(-1).but, solo: room.players.length === 1 });
+    io.to(code).emit('stage', { phase, seconds, skeptic: room.skeptic, but: room.history.at(-1).but, solo: room.players.length === 1, guesses: phase === 'rule' ? room.history.at(-1).guesses : undefined, author: room.history.at(-1).hybrids[0].rule.author, art: phase === 'guess' ? room.history.at(-1).hybrids[0].art.data : undefined });
+    // секретные идеи видит только Скептик
+    if (phase === 'but' && room.skeptic) io.to(room.skeptic.id).emit('ideas', [...room.secret.values()]);
   }
   function setBut(code, room, but) {
     if (room.phase !== 'but') return;
@@ -61,9 +63,8 @@ io.on('connection', (socket) => {
   const deckBut = () => ({ n: Math.floor(Math.random() * DECK) });
   function judge(code, room) {
     room.votes = new Map();
-    // в одиночной игре спешить некуда
     const solo = room.players.length < 2;
-    stage(code, room, 'judge', solo ? 0 : 30, solo ? null : () => verdict(code, room));
+    stage(code, room, 'judge', solo ? 60 : 30, () => verdict(code, room));
   }
   function verdict(code, room) {
     if (room.phase !== 'judge') return;
@@ -74,9 +75,34 @@ io.on('connection', (socket) => {
     const coin = yes === no;
     act.alive = coin ? Math.random() < .5 : yes > no;
     if (act.alive && Math.random() < .5) act.twist = Math.floor(Math.random() * 4);
-    io.to(code).emit('verdict', { alive: act.alive, yes, no, coin, twist: act.twist });
+    const right = room.players.filter(p => room.bets.get(p.id) === act.alive).map(p => p.name);
+    io.to(code).emit('verdict', { alive: act.alive, yes, no, coin, twist: act.twist, right });
   }
   const allVoted = (code, room) => { if (room.players.length && room.players.every(p => room.votes.has(p.id))) verdict(code, room); };
+
+  // показ по шагам: рисунок и догадки → звук → правило
+  function stepGuess(code, room) {
+    stage(code, room, 'guess', 30, () => stepSound(code, room));
+  }
+  function stepSound(code, room) {
+    if (room.phase !== 'guess') return;
+    if (room.history.at(-1).hybrids.some(h => h.audio.data)) stage(code, room, 'sound', 10, () => stepRule(code, room));
+    else stepRule(code, room, true);
+  }
+  function stepRule(code, room, skipped) {
+    if (room.phase !== (skipped ? 'guess' : 'sound')) return;
+    stage(code, room, 'rule', 12, () => challenge(code, room));
+  }
+  function challenge(code, room) {
+    if (room.phase !== 'rule') return;
+    const n = room.players.length;
+    const skeptic = n > 1 ? room.players[room.actNumber % n] : null;
+    room.skeptic = skeptic && { id: skeptic.id, name: skeptic.name };
+    const ideas = [...room.secret.values()];
+    const fallback = () => ideas.length ? { text: ideas[Math.floor(Math.random() * ideas.length)] } : deckBut();
+    if (skeptic) stage(code, room, 'but', 45, () => setBut(code, room, fallback()));
+    else { room.phase = 'but'; setBut(code, room, fallback()); }
+  }
 
   function reveal(code, room) {
     stopTimer(room);
@@ -90,13 +116,9 @@ io.on('connection', (socket) => {
         rule: rule[i % rule.length] || { data: null, author: null }
       });
     }
-    room.history.push({ act: room.actNumber, prompt: room.currentPrompt, legacy: room.currentLegacy, hybrids });
+    room.history.push({ guesses: [], act: room.actNumber, prompt: room.currentPrompt, legacy: room.currentLegacy, hybrids });
     io.to(room.hostId).emit('reveal_hybrids', hybrids);
-    const n = room.players.length;
-    const skeptic = n > 1 ? room.players[room.actNumber % n] : null;
-    room.skeptic = skeptic && { id: skeptic.id, name: skeptic.name };
-    if (skeptic) stage(code, room, 'but', 45, () => setBut(code, room, deckBut()));
-    else { room.phase = 'but'; setBut(code, room, deckBut()); }
+    stepGuess(code, room);
   }
 
   socket.on('set_mode', ({ code, mode } = {}) => {
@@ -121,6 +143,8 @@ io.on('connection', (socket) => {
     room.actNumber += 1;
     room.phase = 'creating';
     room.submissions = { art: [], audio: [], rule: [] };
+    room.bets = new Map();
+    room.secret = new Map();
 
     const pick = list => list[Math.floor(Math.random() * list.length)];
     const modeObj = content.modes[room.mode];
@@ -156,8 +180,9 @@ io.on('connection', (socket) => {
         return { role, hint: pick(pool), seconds: modeObj.timerSeconds * (role === 'artist' ? 2 : 1) };
       });
       longest = Math.max(longest, list.reduce((s, x) => s + x.seconds, 0));
-      io.to(player.id).emit('your_turn', { tasks: list, prompt, legacy });
+      player.tasks = list;
     });
+    room.players.forEach(player => io.to(player.id).emit('your_turn', { tasks: player.tasks, prompt, legacy, seconds: longest }));
     room.total = room.pending.size;
     io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total, seconds: longest });
     // страховка: если телефон уснул, раунд не зависает
@@ -185,6 +210,38 @@ io.on('connection', (socket) => {
     if (!room || room.phase !== 'but' || room.skeptic?.id !== socket.id) return;
     const clean = String(text || '').trim().slice(0, 100);
     setBut(code, room, clean ? { text: clean } : deckBut());
+  });
+
+  const playerIn = (code, phase) => { const r = rooms.get(code); const p = r && r.phase === phase && r.players.find(x => x.id === socket.id); return p ? [r, p] : []; };
+  // пока другие творят: тайное «Но…» и ставка на успех
+  socket.on('secret_but', ({ code, text } = {}) => {
+    const [room] = playerIn(code, 'creating');
+    if (!room) return;
+    const clean = String(text || '').trim().slice(0, 100);
+    if (clean) room.secret.set(socket.id, clean); else room.secret.delete(socket.id);
+  });
+  socket.on('bet', ({ code, yes } = {}) => {
+    const [room] = playerIn(code, 'creating');
+    if (room) room.bets.set(socket.id, !!yes);
+  });
+  socket.on('guess', ({ code, text, done } = {}) => {
+    const [room, player] = playerIn(code, 'guess');
+    if (!room) return;
+    const act = room.history.at(-1), clean = String(text || '').trim().slice(0, 100);
+    if (act.hybrids[0].rule.author === player.name) return;
+    let g = act.guesses.find(x => x.id === socket.id);
+    if (!g) act.guesses.push(g = { id: socket.id, name: player.name });
+    Object.assign(g, { text: clean, done: !!done });
+    const waiting = room.players.filter(p => p.name !== act.hybrids[0].rule.author);
+    if (waiting.every(p => act.guesses.some(x => x.id === p.id && x.done))) stepSound(code, room);
+  });
+  // кнопка «Дальше» на общем экране
+  socket.on('next_step', (code) => {
+    const room = hostRoom(code);
+    if (!room) return;
+    if (room.phase === 'guess') stepSound(code, room);
+    else if (room.phase === 'sound') stepRule(code, room);
+    else if (room.phase === 'rule') challenge(code, room);
   });
 
   socket.on('vote', ({ code, yes } = {}) => {
