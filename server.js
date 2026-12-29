@@ -56,7 +56,7 @@ io.on('connection', (socket) => {
     if (room.phase !== 'but') return;
     room.history.at(-1).but = but;
     if (room.players.length < 2) judge(code, room);
-    else stage(code, room, 'defend', 20, () => judge(code, room));
+    else stage(code, room, 'defend', 30, () => judge(code, room));
   }
   const deckBut = () => ({ n: Math.floor(Math.random() * DECK) });
   function judge(code, room) {
@@ -127,11 +127,15 @@ io.on('connection', (socket) => {
     let prompt = { ...pick(modeObj.prompts) };
     // «Наследие»: существо из прошлого акта возвращается, показываем какое именно
     let legacy = null;
+    const friend = room.friend;
+    room.friend = null;
     const last = room.history.at(-1)?.hybrids[0];
     if (last && (last.art.data || last.rule.data)) {
       legacy = { name: last.art.name, art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: room.history.at(-1).twist ?? null, failed: room.history.at(-1).alive === false ? room.history.at(-1).but : null, mutation: pick(content.legacyMutations) };
     }
     if (legacy) legacy.change = legacy.failed ? { fail: legacy.failed } : legacy.change === null ? legacy.mutation : { n: legacy.change };
+    // друг из зоопарка приходит вместо вернувшегося существа
+    if (friend) legacy = { ...friend, zoo: true, change: pick(content.legacyMutations) };
     room.currentLegacy = legacy;
     room.currentPrompt = prompt;
 
@@ -189,6 +193,19 @@ io.on('connection', (socket) => {
     room.votes.set(socket.id, !!yes);
     io.to(room.hostId).emit('vote_updated', { voted: room.votes.size, total: room.players.length });
     allVoted(code, room);
+  });
+
+  // ответ команды Скептику, его вводят на общем экране
+  socket.on('set_answer', ({ code, text } = {}) => {
+    const room = hostRoom(code);
+    if (room && ['defend', 'judge'].includes(room.phase)) room.history.at(-1).answer = String(text || '').trim().slice(0, 120);
+  });
+
+  socket.on('set_friend', ({ code, friend } = {}) => {
+    const room = hostRoom(code);
+    if (!room || !friend) return;
+    const img = d => isMedia(d) ? d : null;
+    room.friend = { name: String(friend.name || '').slice(0, 30), art: img(friend.art), cut: img(friend.cut), rule: String(friend.rule || '').slice(0, 100) };
   });
 
   socket.on('finish_game', (code) => {
