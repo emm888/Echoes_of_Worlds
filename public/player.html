@@ -36,6 +36,14 @@
   <div id="waitView" style="display:none;">
     <h3 id="statusTitle"></h3>
     <p data-t="watch"></p>
+    <div id="waitExtra" style="display:none; border-top:1px solid #ddd; margin-top:12px;">
+      <h3 data-t="whileWait"></h3>
+      <p data-t="betAsk"></p>
+      <button id="betYes" class="filter-btn" onclick="bet(true)" data-t="betYes"></button>
+      <button id="betNo" class="filter-btn" onclick="bet(false)" data-t="betNo"></button>
+      <input id="secretInput" data-ph="secretPh" dir="auto" maxlength="100" oninput="socket.emit('secret_but', { code: roomCode, text: this.value })">
+      <p style="font-size:13px" data-t="secretNote"></p>
+    </div>
   </div>
 
   <!-- Роль: Художник -->
@@ -105,6 +113,12 @@
   <div id="voteView" style="display:none;">
     <h3 id="stageTitle"></h3>
     <p id="butShow" style="font-size:20px; font-weight:bold;"></p>
+    <img id="guessArt" alt="" style="display:none; max-width:90%; max-height:260px;">
+    <div id="guessForm">
+      <input id="guessInput" data-ph="guessPh" dir="auto" maxlength="100" oninput="sendGuess(false)">
+      <button onclick="sendGuess(true)" data-t="sendGuess"></button>
+    </div>
+    <div id="ideaList"></div>
     <div id="butForm">
       <input id="butInput" data-ph="butPh" dir="auto" maxlength="100">
       <button class="spark" onclick="butIdea()" data-t="idea"></button>
@@ -147,9 +161,9 @@
       socket.emit('join_room', { code: roomCode, name: playerName });
     }
 
-    function wait(key) { status = key; render(); showOnly('waitView'); }
+    function wait(key) { status = key; render(); document.getElementById('waitExtra').style.display = 'none'; showOnly('waitView'); }
 
-    let clock = null, stageData = null;
+    let clock = null, stageData = null, roundEnd = 0, ideas = [], art = null, myName = '';
     function countdown(seconds, onEnd) {
       clearInterval(clock);
       const el = document.getElementById('timer');
@@ -183,15 +197,37 @@
       if (!stageData) return;
       const { phase, skeptic, but } = stageData;
       const mine = skeptic && skeptic.id === socket.id;
+      const $e = id => document.getElementById(id);
+      const writer = stageData.author === myName;
+      $e('guessArt').style.display = phase === 'guess' && art ? 'inline-block' : 'none';
+      if (art) $e('guessArt').src = art;
+      $e('guessForm').style.display = phase === 'guess' && !writer && !stageData.sent ? 'block' : 'none';
+      $e('ideaList').replaceChildren(...(phase === 'but' && mine && ideas.length ? [Object.assign(document.createElement('p'), { textContent: t('ideasFrom') }), ...ideas.map(x => Object.assign(document.createElement('button'), { className: 'spark', textContent: x, onclick: () => $e('butInput').value = x }))] : []));
       const who = skeptic ? `${t('skeptic')}: ${skeptic.name}` : t('skeptic');
       document.getElementById('stageTitle').textContent =
-        phase === 'but' ? (mine ? t('youSkeptic') : `${who} ${t('thinking')}`) : phase === 'defend' ? t('defend') : t('ask');
-      document.getElementById('butShow').textContent = phase === 'but' ? '' : butText(but);
+        phase === 'guess' ? (writer ? t('yours') : stageData.sent ? t('sent') : t('guessAsk')) : phase === 'sound' ? t('listen2') : phase === 'rule' ? t('ruleWas') : phase === 'but' ? (mine ? t('youSkeptic') : `${who} ${t('thinking')}`) : phase === 'defend' ? t('defend') : t('ask');
+      document.getElementById('butShow').textContent = ['defend', 'judge'].includes(phase) ? butText(but) : '';
       document.getElementById('butForm').style.display = phase === 'but' && mine ? 'block' : 'none';
       document.getElementById('voteButtons').style.display = phase === 'judge' ? 'block' : 'none';
     }
     function butIdea() { const list = t('buts'); document.getElementById('butInput').value = list[Math.floor(Math.random() * list.length)]; }
     function sendBut() { socket.emit('submit_but', { code: roomCode, text: document.getElementById('butInput').value }); }
+
+    function sendGuess(done) {
+      socket.emit('guess', { code: roomCode, text: document.getElementById('guessInput').value, done });
+      if (done && stageData) { stageData.sent = true; renderStage(); }
+    }
+    function bet(yes) {
+      socket.emit('bet', { code: roomCode, yes });
+      document.getElementById('betYes').classList.toggle('active', yes);
+      document.getElementById('betNo').classList.toggle('active', !yes);
+    }
+    // пока ждём остальных: ставка и тайное «Но…», таймер раунда остаётся на виду
+    function waiting() {
+      const on = status === 'sent' && !embedded;
+      document.getElementById('waitExtra').style.display = on ? 'block' : 'none';
+      if (status === 'sent' && roundEnd > Date.now()) countdown((roundEnd - Date.now()) / 1000);
+    }
 
     function render() {
       renderStage();
@@ -208,7 +244,7 @@
       stopSpeech();
       countdown(0);
       document.querySelectorAll('.hint-box').forEach(el => el.style.display = 'none');
-      if (!queue.length) return wait('sent');
+      if (!queue.length) { wait('sent'); return waiting(); }
       const role = queue[0].role;
       render();
       countdown(queue[0].seconds, timeUp);
@@ -229,9 +265,9 @@
     }
 
     socket.on('error_msg', key => alert(t(key)));
-    socket.on('joined_success', () => { joined = true; wait('waitRound'); });
+    socket.on('joined_success', ({ name }) => { myName = name; joined = true; wait('waitRound'); });
     socket.on('connect', () => { if (joined) socket.emit('join_room', { code: roomCode, name: playerName }); });
-    socket.on('your_turn', (turn) => { stageData = null; queue = turn.tasks; prompt = turn.prompt; legacy = turn.legacy; nextTask(); });
+    socket.on('your_turn', (turn) => { stageData = null; art = null; roundEnd = Date.now() + turn.seconds * 1000; document.getElementById('secretInput').value = ''; document.querySelectorAll('#betYes, #betNo').forEach(b => b.classList.remove('active')); queue = turn.tasks; prompt = turn.prompt; legacy = turn.legacy; nextTask(); });
     socket.on('game_finished', () => { countdown(0); stageData = null; queue = []; wait('over'); });
     socket.on('host_gone', () => { countdown(0); stageData = null; joined = false; queue = []; wait('hostGone'); });
 
@@ -380,13 +416,18 @@
 
     socket.on('stage', data => {
       if (!joined) return;
-      stopRecording(); queue = []; stageData = data;
+      stopRecording(); queue = []; stageData = data; roundEnd = 0;
+      if (data.phase === 'guess') { document.getElementById('guessInput').value = ''; art = data.art; }
       if (data.phase === 'but') document.getElementById('butInput').value = '';
       renderStage();
       countdown(data.seconds);
       showOnly('voteView');
     });
-    socket.on('verdict', () => { countdown(0); stageData = null; wait('watch'); });
+    socket.on('ideas', list => { ideas = list; renderStage(); });
+    socket.on('verdict', v => {
+      countdown(0); stageData = null; wait('watch');
+      if (v.right.includes(myName)) document.getElementById('statusTitle').textContent = `🎯 ${t('rightBet')} ${myName}`;
+    });
 
     function sendVote(yes) {
       socket.emit('vote', { code: roomCode, yes });

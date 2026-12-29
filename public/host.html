@@ -62,6 +62,8 @@
     <p id="progressText"></p>
     <div id="hybridsContainer"></div>
     <h2 id="timer" style="display:none; margin:4px;"></h2>
+    <div id="guessList" style="font-size:18px"></div>
+    <button id="nextStep" style="display:none" onclick="socket.emit('next_step', currentCode)" data-t="nextStep"></button>
     <h2 id="butShow" style="display:none; color:#8a4fd8;"></h2>
     <input id="answer" dir="auto" maxlength="120" data-ph="answerPh" oninput="sendAnswer()" style="display:none;font-size:17px;padding:10px;width:80%">
     <h3 id="voteStatus" style="display:none;"></h3>
@@ -90,7 +92,7 @@
     </div>
   </div>
 
-  <p style="font-size:11px;color:#999">v2.8</p>
+  <p style="font-size:11px;color:#999">v2.9</p>
 
   <iframe id="soloFrame" allow="microphone" title="player"></iframe>
 
@@ -105,7 +107,7 @@
     const socket = io();
     const solo = params.get('solo') === '1';
     const $ = id => document.getElementById(id);
-    let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null, step = null, voted = null, clock = null, friend = '';
+    let currentCode = '', albumDataCache = null, players = [], round = null, hybrids = null, vote = null, step = null, voted = null, clock = null, friend = '', shown = 3, guesses = [], right = [];
 
     socket.emit('create_room');
     // после обрыва связи или перезапуска сервера комнаты больше нет: говорим об этом, а не молчим
@@ -142,7 +144,7 @@
     }
 
     socket.on('round_started', ({ actNumber, prompt, legacy, total, seconds }) => {
-      step = voted = null; $('answer').value = ''; countdown(seconds);
+      step = voted = null; guesses = []; right = []; $('answer').value = ''; countdown(seconds);
       stopSpeech();
       friend = ''; round = { actNumber, prompt, legacy, count: 0, total }; hybrids = vote = null;
       document.body.classList.remove('vivid');
@@ -153,7 +155,7 @@
     });
 
     socket.on('submission_progress', ({ count, total }) => { Object.assign(round, { count, total }); render(); });
-    socket.on('reveal_hybrids', (list) => { hybrids = list; $('soloFrame').style.visibility = 'hidden'; render(); });
+    socket.on('reveal_hybrids', (list) => { hybrids = list; shown = 1; $('soloFrame').style.visibility = 'hidden'; render(); });
     const sendAnswer = () => socket.emit('set_answer', { code: currentCode, text: $('answer').value });
     function callFriend(i) { const f = zooList()[i]; friend = f.name; socket.emit('set_friend', { code: currentCode, friend: f }); render(); }
     document.addEventListener('play', e => { if (hybrids && e.target.closest?.('#hybridsContainer')) talk(e.target, hybrids[0].art); }, true);
@@ -165,10 +167,17 @@
       try { const c = new (window.AudioContext || window.webkitAudioContext)(); [2, 0, 4, 2].forEach((n, k) => note(c, n, 0, c.currentTime + .05 + k * .22)); } catch (e) {}
     }
 
-    socket.on('stage', data => { step = data; countdown(data.seconds); render(); });
+    socket.on('stage', data => {
+      step = data; countdown(data.seconds);
+      shown = data.phase === 'guess' ? 1 : data.phase === 'sound' ? 2 : 3;
+      if (data.guesses) guesses = data.guesses.filter(g => g.text);
+      render();
+      const h = hybrids && hybrids[0];
+      if (data.phase === 'sound' && h.audio.data) { melody = new Audio(h.audio.data); melody.play().then(() => talk(melody, h.art)).catch(() => {}); }
+    });
     socket.on('vote_updated', v => { voted = v; render(); });
     socket.on('verdict', v => {
-      vote = v; step = null; countdown(0);
+      vote = v; step = null; shown = 3; right = v.right; countdown(0);
       if (v.alive) { celebrate(); document.body.classList.add('vivid'); }
       render();
     });
@@ -203,17 +212,18 @@
       const alive = !!(vote && vote.alive);
       $('hybridsContainer').innerHTML = (hybrids || []).map((h, i) => `
         <div class="hybrid-card">
-          <h3><bdi>${esc(h.art.name || t('entity') + ' #' + (i + 1))}</bdi></h3>${h.art.because ? `<p>${t('because')} <bdi>${esc(h.art.because)}</bdi></p>` : ''}
+          <h3><bdi>${esc(h.art.name || t('entity') + ' #' + (i + 1))}</bdi></h3>${shown >= 3 && h.art.because ? `<p>${t('because')} <bdi>${esc(h.art.because)}</bdi></p>` : ''}
           ${h.art.data ? `<img class="art-img${alive ? ' alive' : ''}" src="${alive && h.art.happy || h.art.data}" />` : `<p>${t('noArt')}</p>`}
           <p><small>${t('artist')}: ${name(h.art.author, 'nobody')}</small></p>
-          ${h.audio.data ? `<audio controls src="${h.audio.data}"></audio>` : `<p>${t('noSound')}</p>`}
-          <p><small>${t('sounder')}: ${name(h.audio.author, 'nobody')}</small></p>
-          <p style="font-size:20px;"><b>${t('rule')}:</b> <bdi>${ruleText(h.rule)}</bdi></p>
-          <p><small>${t('ruleBy')}: ${name(h.rule.author, 'fate')}</small></p>
+          ${shown < 2 ? '' : (h.audio.data ? `<audio controls src="${h.audio.data}"></audio>` : `<p>${t('noSound')}</p>`) + `<p><small>${t('sounder')}: ${name(h.audio.author, 'nobody')}</small></p>`}
+          ${shown < 3 ? '' : `<p style="font-size:20px;"><b>${t('rule')}:</b> <bdi>${ruleText(h.rule)}</bdi></p>
+          <p><small>${t('ruleBy')}: ${name(h.rule.author, 'fate')}</small></p>`}
         </div>`).join('');
       const phase = step && step.phase;
       if (step) round.but = step.but;
-      $('butShow').textContent = hybrids && round && phase !== 'but' ? butText(round.but) : '';
+      $('nextStep').style.display = ['guess', 'sound', 'rule'].includes(phase) ? 'inline-block' : 'none';
+      $('guessList').innerHTML = hybrids && shown >= 3 ? guesses.map(g => `<p>💭 <bdi>${esc(g.name)}</bdi>: <bdi>${esc(g.text)}</bdi></p>`).join('') : '';
+      $('butShow').textContent = hybrids && round && ['defend', 'judge', undefined].includes(phase) ? butText(round.but) : '';
       $('butShow').style.display = $('butShow').textContent ? 'block' : 'none';
       $('answer').style.display = phase === 'defend' || phase === 'judge' ? 'inline-block' : 'none';
       $('voteStatus').style.display = hybrids ? 'block' : 'none';
@@ -221,7 +231,8 @@
       $('soloVote').style.display = solo && phase === 'judge' ? 'block' : 'none';
       $('voteStatus').textContent = vote
         ? (vote.alive ? outcome(hybrids[0], vote.twist) : t('failed')) + (solo ? '' : ` 👍 ${vote.yes} · 👎 ${vote.no}`) + (vote.coin && !solo ? ` ${t('coin')}` : '')
-        : phase === 'but' ? `${t('skeptic')}: ${step.skeptic?.name ?? ''} ${t('thinking')}`
+        + (right.length ? ` 🎯 ${t('rightBet')} ${right.join(', ')}` : '')
+        : phase === 'guess' ? t('guessAsk') : phase === 'sound' ? t('listen2') : phase === 'rule' ? t('ruleWas') : phase === 'but' ? `${t('skeptic')}: ${step.skeptic?.name ?? ''} ${t('thinking')}`
         : phase === 'defend' ? t('defend')
         : phase === 'judge' ? t('ask') + (voted && !solo ? ` ${t('votedN')}: ${voted.voted} ${t('of')} ${voted.total}` : '') : '';
 
