@@ -43,8 +43,44 @@ io.on('connection', (socket) => {
   const hostRoom = code => { const r = rooms.get(code); return r && r.hostId === socket.id ? r : null; };
   const progress = room => io.to(room.hostId).emit('submission_progress', { count: room.total - room.pending.size, total: room.total });
 
+  // --- этапы после показа: «Но…» Скептика → защита → голосование ---
+  const DECK = 6;
+  const stopTimer = room => clearTimeout(room.timer);
+  function stage(code, room, phase, seconds, onTimeout) {
+    stopTimer(room);
+    room.phase = phase;
+    if (onTimeout) room.timer = setTimeout(onTimeout, seconds * 1000);
+    io.to(code).emit('stage', { phase, seconds, skeptic: room.skeptic, but: room.history.at(-1).but, solo: room.players.length === 1 });
+  }
+  function setBut(code, room, but) {
+    if (room.phase !== 'but') return;
+    room.history.at(-1).but = but;
+    if (room.players.length < 2) judge(code, room);
+    else stage(code, room, 'defend', 20, () => judge(code, room));
+  }
+  const deckBut = () => ({ n: Math.floor(Math.random() * DECK) });
+  function judge(code, room) {
+    room.votes = new Map();
+    // в одиночной игре спешить некуда
+    const solo = room.players.length < 2;
+    stage(code, room, 'judge', solo ? 0 : 30, solo ? null : () => verdict(code, room));
+  }
+  function verdict(code, room) {
+    if (room.phase !== 'judge') return;
+    stopTimer(room);
+    room.phase = 'done';
+    const act = room.history.at(-1);
+    const yes = [...room.votes.values()].filter(Boolean).length, no = room.votes.size - yes;
+    const coin = yes === no;
+    act.alive = coin ? Math.random() < .5 : yes > no;
+    if (act.alive && Math.random() < .5) act.twist = Math.floor(Math.random() * 4);
+    io.to(code).emit('verdict', { alive: act.alive, yes, no, coin, twist: act.twist });
+  }
+  const allVoted = (code, room) => { if (room.players.length && room.players.every(p => room.votes.has(p.id))) verdict(code, room); };
+
   function reveal(code, room) {
-    room.phase = 'challenge';
+    stopTimer(room);
+    room.pending.clear();
     const { art, audio, rule } = room.submissions;
     const hybrids = [];
     for (let i = 0; i < Math.max(art.length, audio.length, rule.length, 1); i++) {
@@ -56,22 +92,12 @@ io.on('connection', (socket) => {
     }
     room.history.push({ act: room.actNumber, prompt: room.currentPrompt, legacy: room.currentLegacy, hybrids });
     io.to(room.hostId).emit('reveal_hybrids', hybrids);
+    const n = room.players.length;
+    const skeptic = n > 1 ? room.players[room.actNumber % n] : null;
+    room.skeptic = skeptic && { id: skeptic.id, name: skeptic.name };
+    if (skeptic) stage(code, room, 'but', 45, () => setBut(code, room, deckBut()));
+    else { room.phase = 'but'; setBut(code, room, deckBut()); }
   }
-
-  socket.on('challenge_done', ({ code, answer, n } = {}) => {
-    const room = hostRoom(code);
-    if (!room || room.phase !== 'challenge') return;
-    Object.assign(room.history.at(-1), { answer: String(answer || '').slice(0, 120), obstacle: Number(n) || 0 });
-    room.phase = 'voting';
-    io.to(code).emit('start_voting');
-  });
-
-  socket.on('set_friend', ({ code, friend } = {}) => {
-    const room = hostRoom(code);
-    if (!room || !friend || !isMedia(friend.art)) return;
-    room.friend = { zoo: true, name: String(friend.name).slice(0, 30), art: friend.art, cut: isMedia(friend.cut) ? friend.cut : null, rule: String(friend.rule || '').slice(0, 100),
-      change: { ru: 'Он соскучился и очень хочет помочь.', en: 'They missed you and really want to help.', he: 'הוא התגעגע ורוצה מאוד לעזור.' } };
-  });
 
   socket.on('set_mode', ({ code, mode } = {}) => {
     const room = hostRoom(code);
@@ -91,11 +117,10 @@ io.on('connection', (socket) => {
 
   socket.on('start_round', (code) => {
     const room = hostRoom(code);
-    if (!room || room.players.length === 0 || room.phase === 'creating') return;
+    if (!room || room.players.length === 0 || (room.phase && !['lobby', 'done'].includes(room.phase))) return;
     room.actNumber += 1;
     room.phase = 'creating';
     room.submissions = { art: [], audio: [], rule: [] };
-    room.voters = new Set();
 
     const pick = list => list[Math.floor(Math.random() * list.length)];
     const modeObj = content.modes[room.mode];
@@ -104,10 +129,9 @@ io.on('connection', (socket) => {
     let legacy = null;
     const last = room.history.at(-1)?.hybrids[0];
     if (last && (last.art.data || last.rule.data)) {
-      legacy = { name: last.art.name, art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: room.history.at(-1).twist ?? null, mutation: pick(content.legacyMutations) };
+      legacy = { name: last.art.name, art: last.art.data, cut: last.art.cut, rule: last.rule.data, change: room.history.at(-1).twist ?? null, failed: room.history.at(-1).alive === false ? room.history.at(-1).but : null, mutation: pick(content.legacyMutations) };
     }
-    if (legacy) legacy.change = legacy.change === null ? legacy.mutation : { n: legacy.change };
-    if (room.friend) { legacy = room.friend; room.friend = null; }
+    if (legacy) legacy.change = legacy.failed ? { fail: legacy.failed } : legacy.change === null ? legacy.mutation : { n: legacy.change };
     room.currentLegacy = legacy;
     room.currentPrompt = prompt;
 
@@ -119,16 +143,22 @@ io.on('connection', (socket) => {
     else roles.forEach((r, i) => tasks[(i + shift) % n].push(r));
 
     room.pending = new Set();
+    let longest = 0;
     room.players.forEach((player, i) => {
       const list = tasks[i].map(role => {
         room.pending.add(`${player.id}:${role}`);
         const pool = content.sparkHints[role === 'sound' ? 'soundDesigner' : role];
-        return { role, hint: pick(pool) };
+        // на рисунок вдвое больше времени, чем на звук или правило
+        return { role, hint: pick(pool), seconds: modeObj.timerSeconds * (role === 'artist' ? 2 : 1) };
       });
+      longest = Math.max(longest, list.reduce((s, x) => s + x.seconds, 0));
       io.to(player.id).emit('your_turn', { tasks: list, prompt, legacy });
     });
     room.total = room.pending.size;
-    io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total });
+    io.to(room.hostId).emit('round_started', { actNumber: room.actNumber, prompt, legacy, total: room.total, seconds: longest });
+    // страховка: если телефон уснул, раунд не зависает
+    stopTimer(room);
+    room.timer = setTimeout(() => reveal(code, room), (longest + 8) * 1000);
   });
 
   socket.on('submit_creation', ({ code, type, data, happy, cut, name, because } = {}) => {
@@ -146,22 +176,24 @@ io.on('connection', (socket) => {
     if (room.pending.size === 0) reveal(code, room);
   });
 
-  socket.on('vote_believe', (code) => {
+  socket.on('submit_but', ({ code, text } = {}) => {
     const room = rooms.get(code);
-    if (!room || room.phase !== 'voting' || !room.players.some(p => p.id === socket.id)) return;
-    room.voters.add(socket.id);
-    const needed = Math.ceil(room.players.length / 2);
-    const act = room.history.at(-1);
-    if (act && room.voters.size >= needed) {
-      if (!act.alive && Math.random() < .5) act.twist = Math.floor(Math.random() * 4);
-      act.alive = true;
-    }
-    io.to(room.hostId).emit('vote_updated', { votes: room.voters.size, needed, twist: act?.twist });
+    if (!room || room.phase !== 'but' || room.skeptic?.id !== socket.id) return;
+    const clean = String(text || '').trim().slice(0, 100);
+    setBut(code, room, clean ? { text: clean } : deckBut());
+  });
+
+  socket.on('vote', ({ code, yes } = {}) => {
+    const room = rooms.get(code);
+    if (!room || room.phase !== 'judge' || !room.players.some(p => p.id === socket.id) || room.votes.has(socket.id)) return;
+    room.votes.set(socket.id, !!yes);
+    io.to(room.hostId).emit('vote_updated', { voted: room.votes.size, total: room.players.length });
+    allVoted(code, room);
   });
 
   socket.on('finish_game', (code) => {
     const room = hostRoom(code);
-    if (!room) return;
+    if (!room || room.phase !== 'done') return;
     io.to(room.hostId).emit('show_album', {
       modeTitle: content.modes[room.mode].title,
       players: room.players.map(p => p.name),
@@ -172,16 +204,18 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     for (const [code, room] of rooms) {
-      if (room.hostId === socket.id) { io.to(code).emit('host_gone'); rooms.delete(code); continue; }
+      if (room.hostId === socket.id) { stopTimer(room); io.to(code).emit('host_gone'); rooms.delete(code); continue; }
       const i = room.players.findIndex(p => p.id === socket.id);
       if (i < 0) continue;
       room.players.splice(i, 1);
       io.to(room.hostId).emit('players_updated', room.players);
+      if (!room.players.length) { stopTimer(room); room.phase = 'lobby'; continue; }
+      if (room.phase === 'but' && room.skeptic?.id === socket.id) setBut(code, room, deckBut());
+      if (room.phase === 'judge') { room.votes.delete(socket.id); allVoted(code, room); }
       if (room.phase !== 'creating') continue;
       for (const key of room.pending) if (key.startsWith(socket.id + ':')) { room.pending.delete(key); room.total--; }
       progress(room);
-      if (room.pending.size === 0 && room.players.length) reveal(code, room);
-      else if (room.players.length === 0) room.phase = 'lobby';
+      if (room.pending.size === 0) reveal(code, room);
     }
   });
 });
